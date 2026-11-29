@@ -30,6 +30,7 @@ public sealed class CopilotUsageTracker : ICopilotUsageTracker
     private readonly HashSet<(string SessionId, string CallId)> _recordedCalls = [];
     private readonly Dictionary<string, CopilotSessionUsageMetrics> _sessionMetrics = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _metricsRequestVersions = new(StringComparer.Ordinal);
+    private bool _hasUnreportedCacheReads;
     private long _sequence;
     private long _resetWatermark;
 
@@ -46,11 +47,13 @@ public sealed class CopilotUsageTracker : ICopilotUsageTracker
             var inputTokens = totals.Sum(static record => record.InputTokens);
             var outputTokens = totals.Sum(static record => record.OutputTokens);
             var reasoningTokens = totals.Sum(static record => record.ReasoningTokens);
-            var cacheReadTokens = totals.Sum(static record => record.CacheReadTokens);
+            var cacheReadTokens = totals.Sum(static record => record.CacheReadTokens ?? 0);
             var cacheWriteTokens = totals.Sum(static record => record.CacheWriteTokens);
             var totalNanoAiu = totals.Sum(static record => record.EffectiveTotalNanoAiu() ?? 0);
             var cost = totals.Sum(static record => record.EffectiveCost() ?? 0);
             var billingSource = ResolveBillingSource(totals.Select(record => GetSessionBillingSource(record.SessionId)));
+            // Aggregate metrics do not identify unreported calls or their overlap with events.
+            var cacheReadTokensAreLowerBound = _hasUnreportedCacheReads || _sessionMetrics.Count > 0;
 
             return new CopilotUsageSnapshot(
                 _records.Count,
@@ -65,7 +68,8 @@ public sealed class CopilotUsageTracker : ICopilotUsageTracker
                 _records.LastOrDefault(),
                 _records.ToArray(),
                 _sessionMetrics.Values.OrderByDescending(static metrics => metrics.UpdatedAt).ToArray(),
-                billingSource);
+                billingSource,
+                cacheReadTokensAreLowerBound);
         }
     }
 
@@ -80,6 +84,7 @@ public sealed class CopilotUsageTracker : ICopilotUsageTracker
             }
 
             _records.Add(record);
+            _hasUnreportedCacheReads |= record.CacheReadTokens is null;
             _eventTotals.TryGetValue(record.SessionId, out var previous);
             _eventBillingSources[record.SessionId] = previous is null
                 ? record.BillingSource()
@@ -89,7 +94,7 @@ public sealed class CopilotUsageTracker : ICopilotUsageTracker
                 InputTokens = (previous?.InputTokens ?? 0) + record.InputTokens,
                 OutputTokens = (previous?.OutputTokens ?? 0) + record.OutputTokens,
                 ReasoningTokens = (previous?.ReasoningTokens ?? 0) + record.ReasoningTokens,
-                CacheReadTokens = (previous?.CacheReadTokens ?? 0) + record.CacheReadTokens,
+                CacheReadTokens = (previous?.CacheReadTokens ?? 0) + (record.CacheReadTokens ?? 0),
                 CacheWriteTokens = (previous?.CacheWriteTokens ?? 0) + record.CacheWriteTokens,
                 Cost = (previous?.EffectiveCost() ?? 0) + (record.EffectiveCost() ?? 0),
                 TotalNanoAiu = (previous?.EffectiveTotalNanoAiu() ?? 0) + (record.EffectiveTotalNanoAiu() ?? 0),
@@ -132,7 +137,7 @@ public sealed class CopilotUsageTracker : ICopilotUsageTracker
             && (events.InputTokens > metrics.InputTokens
                 || events.OutputTokens > metrics.OutputTokens
                 || events.ReasoningTokens > metrics.ReasoningTokens
-                || events.CacheReadTokens > metrics.CacheReadTokens
+                || (events.CacheReadTokens ?? 0) > metrics.CacheReadTokens
                 || events.CacheWriteTokens > metrics.CacheWriteTokens
                 || (events.EffectiveTotalNanoAiu() ?? 0) > (metrics.EffectiveTotalNanoAiu() ?? 0)
                 || (events.EffectiveCost() ?? 0) > (metrics.EffectiveCost() ?? 0)))
@@ -207,6 +212,7 @@ public sealed class CopilotUsageTracker : ICopilotUsageTracker
             _eventBillingSources.Clear();
             _sessionMetrics.Clear();
             _metricsRequestVersions.Clear();
+            _hasUnreportedCacheReads = false;
             _resetWatermark = ++_sequence;
         }
 
@@ -229,7 +235,7 @@ public sealed class CopilotUsageTracker : ICopilotUsageTracker
             data?.InputTokens ?? 0,
             data?.OutputTokens ?? 0,
             data?.ReasoningTokens ?? 0,
-            data?.CacheReadTokens ?? 0,
+            data?.CacheReadTokens,
             data?.CacheWriteTokens ?? 0,
             data?.Cost,
             data?.CopilotUsage?.TotalNanoAiu is > 0 ? data.CopilotUsage.TotalNanoAiu : null,
@@ -283,7 +289,7 @@ public sealed record CopilotUsageRecord(
     double InputTokens,
     double OutputTokens,
     double ReasoningTokens,
-    double CacheReadTokens,
+    double? CacheReadTokens,
     double CacheWriteTokens,
     double? Cost,
     double? TotalNanoAiu,
@@ -334,7 +340,8 @@ public sealed record CopilotUsageSnapshot(
     CopilotUsageRecord? LastTurn,
     IReadOnlyList<CopilotUsageRecord> RecentTurns,
     IReadOnlyList<CopilotSessionUsageMetrics> SessionMetrics,
-    CopilotUsageBillingSource BillingSource = CopilotUsageBillingSource.None)
+    CopilotUsageBillingSource BillingSource = CopilotUsageBillingSource.None,
+    bool CacheReadTokensAreLowerBound = false)
 {
     public double? AiCredits()
         => TotalNanoAiu is { } totalNanoAiu

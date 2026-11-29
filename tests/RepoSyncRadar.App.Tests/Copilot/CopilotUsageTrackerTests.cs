@@ -47,6 +47,84 @@ public sealed class CopilotUsageTrackerTests
         Assert.Null(snapshot.AiCredits());
     }
 
+    [Theory]
+    [InlineData("""{"model":"gpt-test","inputTokens":100}""", null)]
+    [InlineData("""{"model":"gpt-test","inputTokens":100,"cacheReadTokens":null}""", null)]
+    [InlineData("""{"model":"gpt-test","inputTokens":100,"cacheReadTokens":0}""", 0d)]
+    [InlineData("""{"model":"gpt-test","inputTokens":100,"cacheReadTokens":25}""", 25d)]
+    public void Assistant_Usage_Distinguishes_Unreported_Cache_Reads_From_Zero(string data, double? cacheReadTokens)
+    {
+        var usage = Assert.IsType<AssistantUsageEvent>(SessionEvent.FromJson(
+            $$"""{"type":"assistant.usage","timestamp":"2026-11-28T00:00:00Z","data":{{data}}}"""));
+
+        var record = CopilotUsageTracker.FromAssistantUsage(usage, SessionPurpose.Triage, "session-1");
+        var tracker = new CopilotUsageTracker();
+        tracker.Record(record);
+
+        Assert.Equal(cacheReadTokens, record.CacheReadTokens);
+        Assert.Equal(cacheReadTokens ?? 0, tracker.GetSnapshot().CacheReadTokens);
+        Assert.Equal(cacheReadTokens is null, tracker.GetSnapshot().CacheReadTokensAreLowerBound);
+    }
+
+    [Fact]
+    public void Cache_Read_Lower_Bound_Survives_Trimming_And_Overlapping_Metrics()
+    {
+        var tracker = new CopilotUsageTracker();
+        var record = new CopilotUsageRecord(
+            DateTimeOffset.UnixEpoch, "session-1", "Triage", "gpt-test", "reported",
+            100, 0, 0, 12, 0, null, null);
+        tracker.Record(record);
+        tracker.Record(record with { CacheReadTokens = null });
+        Assert.False(tracker.GetSnapshot().CacheReadTokensAreLowerBound);
+
+        tracker.Record(record with { ApiCallId = "unreported", CacheReadTokens = null });
+        for (var i = 0; i < 51; i++)
+        {
+            tracker.Record(record with { ApiCallId = $"later-{i}", CacheReadTokens = 0 });
+        }
+
+        var snapshot = tracker.GetSnapshot();
+        Assert.Equal(50, snapshot.RecentTurns.Count);
+        Assert.Equal(12, snapshot.CacheReadTokens);
+        Assert.True(snapshot.CacheReadTokensAreLowerBound);
+
+        tracker.RecordSessionMetrics(new CopilotSessionUsageMetrics(
+            DateTimeOffset.UnixEpoch, "session-1", "Triage", "gpt-test",
+            200, 0, 0, 20, 0, null, null, 2, 100, 0, []));
+        snapshot = tracker.GetSnapshot();
+        Assert.Equal(20, snapshot.CacheReadTokens);
+        Assert.True(snapshot.CacheReadTokensAreLowerBound);
+
+        tracker.Reset();
+        tracker.Record(record with { ApiCallId = "after-reset", CacheReadTokens = 0 });
+        snapshot = tracker.GetSnapshot();
+        Assert.Equal(0, snapshot.CacheReadTokens);
+        Assert.False(snapshot.CacheReadTokensAreLowerBound);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(37, false)]
+    [InlineData(37, true)]
+    public void Session_Metrics_Cache_Reads_Are_Lower_Bounds_Without_Coverage_Info(
+        double cacheReadTokens, bool includeReportedEvent)
+    {
+        var tracker = new CopilotUsageTracker();
+        if (includeReportedEvent)
+        {
+            tracker.Record(new CopilotUsageRecord(
+                DateTimeOffset.UnixEpoch, "session-1", "Triage", "gpt-test", "reported",
+                100, 0, 0, 0, 0, null, null));
+        }
+        tracker.RecordSessionMetrics(new CopilotSessionUsageMetrics(
+            DateTimeOffset.UnixEpoch, "session-1", "Triage", "gpt-test",
+            100, 0, 0, cacheReadTokens, 0, null, null, 1, 100, 0, []));
+
+        var snapshot = tracker.GetSnapshot();
+        Assert.Equal(cacheReadTokens, snapshot.CacheReadTokens);
+        Assert.True(snapshot.CacheReadTokensAreLowerBound);
+    }
+
     [Fact]
     public void FromAssistantUsage_Preserves_Wire_Reported_Credits_Without_Session_Metrics()
     {

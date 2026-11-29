@@ -267,6 +267,8 @@
   <data name="CopilotUsage.BillingSource.Mixed" xml:space="preserve"><value>Source: mixed SDK-reported and unreported values</value></data>
   <data name="CopilotUsage.BillingSource.SdkReported" xml:space="preserve"><value>Source: SDK-reported values</value></data>
   <data name="CopilotUsage.BillingSource.Unknown" xml:space="preserve"><value>Source: unknown</value></data>
+  <data name="CopilotUsage.CacheReadPartial" xml:space="preserve"><value>At least {0}</value></data>
+  <data name="CopilotUsage.CacheReadUnknown" xml:space="preserve"><value>Unreported or unknown</value></data>
   <data name="CopilotUsage.Label.AiCredits" xml:space="preserve"><value>AI Credits</value></data>
   <data name="CopilotUsage.Label.PremiumRequestCost" xml:space="preserve"><value>Premium Request cost</value></data>
   <data name="CopilotUsage.Label.PremiumRequests" xml:space="preserve"><value>Premium Requests</value></data>

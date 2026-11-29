@@ -385,7 +385,7 @@
                                 <div><span>@L["Common.Input"]</span><strong>@FormatTokensWithUnit(_copilotUsage.InputTokens)</strong></div>
                                 <div><span>@L["Common.Output"]</span><strong>@FormatTokensWithUnit(_copilotUsage.OutputTokens)</strong></div>
                                 <div><span>@L["Common.Reasoning"]</span><strong>@FormatTokensWithUnit(_copilotUsage.ReasoningTokens)</strong></div>
-                                <div><span>@L["Common.CacheRead"]</span><strong>@FormatTokensWithUnit(_copilotUsage.CacheReadTokens)</strong></div>
+                                <div><span>@L["Common.CacheRead"]</span><strong data-testid="settings-copilot-cache-read">@FormatCacheReadTokens(_copilotUsage)</strong></div>
                                 <div><span>@L["Common.CacheWrite"]</span><strong>@FormatTokensWithUnit(_copilotUsage.CacheWriteTokens)</strong></div>
                             </div>
                             @if (_copilotUsage.LastTurn is { } lastTurn)
@@ -1726,6 +1726,13 @@
 
     private static string FormatTokensWithUnit(double tokens)
         => $"{FormatTokens(tokens)} tokens";
+
+    private string FormatCacheReadTokens(CopilotUsageSnapshot usage)
+        => !usage.CacheReadTokensAreLowerBound
+            ? FormatTokensWithUnit(usage.CacheReadTokens)
+            : usage.CacheReadTokens > 0
+                ? L["CopilotUsage.CacheReadPartial", FormatTokensWithUnit(usage.CacheReadTokens)]
+                : L["CopilotUsage.CacheReadUnknown"];
 
     private static string FormatNumber(double value)
         => value.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
