@@ -107,6 +107,8 @@ RepoSyncRadar は **アプリ上でサインインさせた GitHub ユーザー�
 
 設定パネルの **Copilot 使用量** では、SDK の usage event / session metrics が返す AI Credits と Premium Request cost を表示します。SDK が AI Credits を返さない場合、アプリ側でモデル別価格から推定せず `credits 未報告` のままにします。usage event の `CopilotUsage.TotalNanoAiu` と `Usage.GetMetricsAsync()` の session / model metrics を取得します。SDK は metrics に含まれる event / API call の境界を返さず、完了通知の後にも usage event が届くため、両方の値を加算しません。セッションごとに event の累積値と最後に成功した metrics の各項目の大きい方を採用する、保守的な観測値です。
 
+キャッシュ読込トークンは、usage event で未報告だった値を実際の `0` と区別します。未報告の event を含む場合や、内訳の報告状況を判別できない session metrics がある場合、観測できた正の値を「少なくとも」と表示し、値が 0 なら「未報告または不明」と表示します。
+
 更新に失敗しても event は累積集計に残り、event の累積値が metrics を上回れば新しい使用量が表示されます。ただし event の履歴が欠けていると、新しい使用量の一部は次の metrics 更新成功まで過少表示されることがあります。最近の表示履歴は 50 件ですが累積値と同一セッション内の API call ID による重複排除は保持します（call ID がなければ event ID を使用し、両方ない event は別件として扱います）。リセットは表示値を消し、処理中の古い metrics 応答を無視しますが、SDK 自体の累積値はリセットしないため次の更新でセッション全体の値が戻ります。既に観測した call / event の再配信はリセット後も重複集計しません。
 
 **代替モデルへの切り替え**: 設定した `Copilot:DefaultModel` が利用できずセッション作成に失敗した場合、アプリは利用可能なモデル一覧から代替モデルを選んで再試行し、アプリを再起動するまで以降の全セッションでその代替モデルを使います。代替モデルでは推論レベル (`ReasoningEffort`) を指定しません。切り替えが起きるとヘッダーに `⚠ Copilot 代替モデル使用中: <既定モデル> → <代替モデル>` を表示し、**自動化 → Copilot 使用量** には発生時刻・セッション種別・既定モデル・代替モデルを表示します。既定モデルの指定を見直してからアプリを再起動すると、既定モデルで再試行します。

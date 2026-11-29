@@ -267,6 +267,8 @@
   <data name="CopilotUsage.BillingSource.Mixed" xml:space="preserve"><value>算出元: SDK 報告値と未報告の混在</value></data>
   <data name="CopilotUsage.BillingSource.SdkReported" xml:space="preserve"><value>算出元: SDK 報告値</value></data>
   <data name="CopilotUsage.BillingSource.Unknown" xml:space="preserve"><value>算出元: 不明</value></data>
+  <data name="CopilotUsage.CacheReadPartial" xml:space="preserve"><value>少なくとも {0}</value></data>
+  <data name="CopilotUsage.CacheReadUnknown" xml:space="preserve"><value>未報告または不明</value></data>
   <data name="CopilotUsage.Label.AiCredits" xml:space="preserve"><value>AI Credits</value></data>
   <data name="CopilotUsage.Label.PremiumRequestCost" xml:space="preserve"><value>Premium Request コスト</value></data>
   <data name="CopilotUsage.Label.PremiumRequests" xml:space="preserve"><value>Premium Requests</value></data>

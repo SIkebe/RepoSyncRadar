@@ -925,6 +925,34 @@ public sealed class AppHeaderTests
         Assert.NotNull(cut.Find("[data-testid=\"settings-copilot-usage-empty\"]"));
     }
 
+    [Theory]
+    [InlineData(0, false, "0 tokens")]
+    [InlineData(0, true, "未報告または不明")]
+    [InlineData(20, true, "少なくとも 20 tokens")]
+    public void Settings_Distinguishes_Reported_And_Unreported_Cache_Reads(
+        double reported, bool includeUnreported, string expected)
+    {
+        var session = Substitute.For<IGitHubAuthSession>();
+        var usageTracker = new CopilotUsageTracker();
+        var record = new CopilotUsageRecord(
+            DateTimeOffset.UnixEpoch, "session-1", "Triage", "gpt-test", "reported",
+            100, 0, 0, reported, 0, null, null);
+        usageTracker.Record(record);
+        if (includeUnreported)
+        {
+            usageTracker.Record(record with { ApiCallId = "unreported", CacheReadTokens = null });
+        }
+
+        var sp = BuildServices(session, out _, out _, usageTracker: usageTracker);
+        using var ctx = new Bunit.BunitContext();
+        var cut = ctx.Render<AppHeader>(
+            p => p.AddCascadingValue<IServiceProvider>(sp));
+        cut.Render(parameters => parameters.Add(header => header.SettingsOpen, true));
+        SelectSettingsSection(cut, "settings-section-nav-automation");
+
+        Assert.Equal(expected, cut.Find("[data-testid=\"settings-copilot-cache-read\"]").TextContent);
+    }
+
     [Fact]
     public void Header_Makes_Missing_Ai_Credits_Explicit()
     {
@@ -1000,6 +1028,7 @@ public sealed class AppHeaderTests
         Assert.Contains("AI Credits0.2500 credits", summary, StringComparison.Ordinal);
         Assert.Contains("Premium Request コスト2.50 PR", summary, StringComparison.Ordinal);
         Assert.Contains("Premium Requests3 requests", summary, StringComparison.Ordinal);
+        Assert.Equal("少なくとも 40 tokens", cut.Find("[data-testid=\"settings-copilot-cache-read\"]").TextContent);
         var metrics = cut.Find("[data-testid=\"settings-copilot-usage-session-metrics\"]").TextContent;
         Assert.Contains("gpt-5", metrics, StringComparison.Ordinal);
         Assert.Contains("3 requests", metrics, StringComparison.Ordinal);
