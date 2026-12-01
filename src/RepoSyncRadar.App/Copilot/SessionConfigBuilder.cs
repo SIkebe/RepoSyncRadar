@@ -62,6 +62,7 @@ internal static class SessionConfigBuilder
             User = false,
             Project = false,
             Plugins = false,
+            Session = false,
         };
         config.Agents.IncludedBuiltInAgents = [];
         config.Agents.LocalDiscoveryOnly = true;
@@ -69,8 +70,9 @@ internal static class SessionConfigBuilder
         config.Tools.ManageScheduleEnabled = false;
         config.Instructions.SkipCustomInstructions = true;
         config.Git.CoauthorEnabled = false;
-        // Repository-origin hooks run commands without per-hook approval; the radar never needs them.
+        // File-backed hooks can run commands without radar approval; policy hooks and SDK callbacks remain active.
         config.Hooks.EnableRepositoryHooks = false;
+        config.Hooks.EnableHostHooks = false;
         config.Policy.ManagedSettings = CreateManagedSettings();
         config.Mcp.OauthTokenStorage = McpOAuthTokenStorageMode.InMemory;
         // RepoSyncRadar does not broker third-party MCP OAuth tokens. Fail closed if
