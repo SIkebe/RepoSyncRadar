@@ -40,6 +40,8 @@ public sealed class CopilotPolicyDiagnosticsPanelTests
             Assert.Contains("対象外", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("内容は非表示", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("プラグインの管理割り当て", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("拡張機能の許可対象", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("session", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("実セッションでの適用確認ではありません", cut.Markup, StringComparison.Ordinal);
             Assert.DoesNotContain("Copilot.Policy.", cut.Markup, StringComparison.Ordinal);
             Assert.DoesNotContain("private", cut.Markup, StringComparison.OrdinalIgnoreCase);
@@ -69,7 +71,7 @@ public sealed class CopilotPolicyDiagnosticsPanelTests
                 "deviceManaged":true,"serverManaged":true,"failClosed":false,"bypassPermissionsDisabled":true,
                 "permissionsAllowIntersected":true,"sandboxEnabledByUndeterminedPolicy":false,
                 "clientManaged":false,"policyHelperManaged":false,"source":"mixed",
-                "managedKeys":["model","autoTier","effortLevel","permissions","sandbox","allowedMcpServers","deniedMcpServers",
+                "managedKeys":["model","autoTier","effortLevel","permissions","sandbox","allowedMcpServers","deniedMcpServers","allowedExtensionSources",
                     "strictPluginOnlyCustomization","allowManagedMcpServersOnly","allowManagedHooksOnly","features","enabledPlugins","pluginAssignments",
                     "extraKnownMarketplaces","strictKnownMarketplaces","remoteControl","forceLoginOrgs","forceRemoteSettingsRefresh",
                     "policyHelper","policyHelperFailureMode","telemetry"],
@@ -78,6 +80,7 @@ public sealed class CopilotPolicyDiagnosticsPanelTests
                   "permissions":{"deny":["shell","read:/private/file"],"ask":["write"],"disableBypassPermissionsMode":"disable"},
                   "sandbox":{"enabled":true,"allowBypass":false,"auth":{"git":true,"gh":false},"userPolicy":{"filesystem":{"private":"private"}}},
                   "allowedMcpServers":[{"serverUrl":"https://private.example"}],"deniedMcpServers":[],
+                  "allowedExtensionSources":["host","session","private-source"],
                   "strictPluginOnlyCustomization":["skills","hooks"],"allowManagedMcpServersOnly":true,
                   "allowManagedHooksOnly":false,"features":{"private-feature":false},"enabledPlugins":{"private-plugin":true},
                   "pluginAssignments":{"private-plugin@marketplace":{"state":"defaultEnabled","reason":"private-reason"}},

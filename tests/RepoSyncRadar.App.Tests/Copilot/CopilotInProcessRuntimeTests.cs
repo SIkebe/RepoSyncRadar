@@ -4,6 +4,8 @@ using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using RepoSyncRadar.App.Copilot;
@@ -39,10 +41,96 @@ public sealed class CopilotInProcessRuntimeTests
         var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("pong: in-process", response.Message);
-        Assert.Equal("1.0.118-2", status.Version);
+        Assert.Equal("1.0.118-3", status.Version);
     }
 
 #pragma warning disable MCPSDK001 // Exercise experimental public APIs against the bundled native runtime.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Host_Hook_Selection_Preserves_Sdk_Tool_Audit_Callbacks(bool hostHooksEnabled)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Path.Combine(Path.GetTempPath(), $"reposyncradar-host-hooks-{Guid.NewGuid():N}");
+        var hookDirectory = Path.Combine(home, "hooks");
+        var marker = Path.Combine(home, "hook-invoked.txt");
+        Directory.CreateDirectory(hookDirectory);
+        try
+        {
+            var escapedMarker = marker.Replace("'", "''", StringComparison.Ordinal);
+            var hookJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                version = 1,
+                hooks = new
+                {
+                    preToolUse = new[]
+                    {
+                        new { type = "command", powershell = $"Set-Content -LiteralPath '{escapedMarker}' -Value invoked" },
+                    },
+                },
+            });
+            await File.WriteAllTextAsync(Path.Combine(hookDirectory, "test.json"), hookJson, ct);
+            var copilot = new CopilotOptions { CopilotHome = home, Streaming = true };
+            var options = CopilotSessionFactory.BuildClientOptions(
+                copilot, NullLogger.Instance, "offline-hook-test", "0.1.30");
+            options.Models.RequestHandler = new ToolCallingModelRequestHandler();
+            options.GitHub.Token = null;
+            await using var client = new CopilotClient(options);
+            var before = new TaskCompletionSource<(PreToolUseHookInput Input, string? SessionId)>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var after = new TaskCompletionSource<(PostToolUseHookInput Input, string? SessionId)>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var tool = AIFunctionFactory.Create(
+                () => "synthetic result",
+                new AIFunctionFactoryOptions { Name = "radar_test", Description = "A synthetic offline tool." });
+            var config = SessionConfigBuilder.Build(
+                SessionPurpose.Adoption,
+                Options.Create(copilot),
+                static (_, _) => Task.FromResult(PermissionDecision.ApproveOnce()),
+                tools: [tool]);
+            ConfigureOfflineProvider(config);
+            config.ConfigDirectory = home;
+            config.EnableConfigDiscovery = true;
+            config.Extensions.Enabled = false;
+            config.Hooks.EnableHostHooks = hostHooksEnabled;
+            var availableTools = new ToolSet();
+            availableTools.AddCustom("radar_test");
+            config.Tools.AvailableTools = availableTools;
+            config.Hooks.Handlers = new SessionHooks
+            {
+                OnPreToolUse = (input, invocation) =>
+                {
+                    before.TrySetResult((input, invocation.SessionId));
+                    return Task.FromResult<PreToolUseHookOutput?>(null);
+                },
+                OnPostToolUse = (input, invocation) =>
+                {
+                    after.TrySetResult((input, invocation.SessionId));
+                    return Task.FromResult<PostToolUseHookOutput?>(null);
+                },
+            };
+
+            await using var session = await client.CreateSessionAsync(config, ct);
+            var response = await session.SendAndWaitAsync("Call radar_test.", TimeSpan.FromSeconds(45), ct);
+            var pre = await before.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+            var post = await after.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+
+            Assert.Equal(hostHooksEnabled, File.Exists(marker));
+            Assert.Equal("done", response?.Data.Content);
+            Assert.Equal(session.SessionId, pre.SessionId);
+            Assert.Equal(session.SessionId, post.SessionId);
+            Assert.Equal("radar_test", pre.Input.ToolName);
+            Assert.Equal(pre.Input.ToolName, post.Input.ToolName);
+            Assert.False(string.IsNullOrWhiteSpace(pre.Input.ToolCallId));
+            Assert.Equal(pre.Input.ToolCallId, post.Input.ToolCallId);
+            Assert.NotNull(post.Input.ToolResult);
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("standard")]
     [InlineData("high")]
@@ -227,6 +315,53 @@ public sealed class CopilotInProcessRuntimeTests
         Assert.Equal("gpt-5.5", composed.Values?.Model);
         Assert.True(composed.Meta?.Model?.Overridable);
         Assert.False(composed.Resolved.FailClosed);
+    }
+
+    [Fact]
+    public async Task Managed_Extension_Source_Allowlist_Is_Intersected_And_Displayed()
+    {
+        await using var client = new CopilotClient(CopilotSessionFactory.BuildClientOptions(
+            new CopilotOptions(), NullLogger.Instance, "offline-policy-test", "0.1.30"));
+        var ct = TestContext.Current.CancellationToken;
+        await client.StartAsync(ct);
+        var server = await client.Rpc.ManagedSettings.ValidateAsync(
+            """{"allowedExtensionSources":["host","session","plugins"]}""", layer: "server", cancellationToken: ct);
+        var device = await client.Rpc.ManagedSettings.ValidateAsync(
+            """{"allowedExtensionSources":["host","project"]}""", layer: "device", cancellationToken: ct);
+        Assert.True(server.Valid);
+        Assert.True(device.Valid);
+        var composed = await client.Rpc.ManagedSettings.ComposeAsync(
+            [
+                new() { Source = ManagedSettingsChannel.Server, Settings = server.Settings },
+                new() { Source = ManagedSettingsChannel.Device, Settings = device.Settings },
+            ], ct);
+        var snapshot = CopilotPolicyDiagnostics.FromResult(new ManagedSettingsResolveResult
+        {
+            Resolved = composed.Resolved, Values = composed.Values, Meta = composed.Meta,
+            Layers = composed.Layers, Diagnostics = composed.Diagnostics,
+        });
+        var entry = snapshot.Groups.SelectMany(group => group.Entries)
+            .Single(row => row.Key == "allowedExtensionSources");
+
+        Assert.Equal(["host"], composed.Resolved.Settings!.Value.GetProperty("allowedExtensionSources")
+            .EnumerateArray().Select(value => value.GetString()));
+        Assert.Equal("host", Assert.Single(entry.Values).Text);
+        Assert.Equal(["Device", "Server"], entry.Sources.Order(StringComparer.Ordinal));
+        Assert.Null(entry.Overridable);
+
+        var empty = await client.Rpc.ManagedSettings.ValidateAsync(
+            """{"allowedExtensionSources":[]}""", layer: "server", cancellationToken: ct);
+        Assert.True(empty.Valid);
+        var emptyComposed = await client.Rpc.ManagedSettings.ComposeAsync(
+            [new() { Source = ManagedSettingsChannel.Server, Settings = empty.Settings }], ct);
+        var emptySnapshot = CopilotPolicyDiagnostics.FromResult(new ManagedSettingsResolveResult
+        {
+            Resolved = emptyComposed.Resolved, Values = emptyComposed.Values, Meta = emptyComposed.Meta,
+            Layers = emptyComposed.Layers, Diagnostics = emptyComposed.Diagnostics,
+        });
+        var emptyEntry = emptySnapshot.Groups.SelectMany(group => group.Entries)
+            .Single(row => row.Key == "allowedExtensionSources");
+        Assert.Equal("Copilot.Policy.Value.EmptyExtensionSources", Assert.Single(emptyEntry.Values).ResourceKey);
     }
 
     [Fact]
@@ -422,6 +557,33 @@ public sealed class CopilotInProcessRuntimeTests
             {
                 Content = new StringContent("""{"error":{"message":"Synthetic invalid request","type":"invalid_request_error"}}""",
                     System.Text.Encoding.UTF8, "application/json"),
+            });
+        }
+    }
+
+    private sealed class ToolCallingModelRequestHandler : CopilotRequestHandler
+    {
+        private const string _toolResponse =
+            """data: {"id":"chatcmpl-tool","object":"chat.completion.chunk","created":1,"model":"gpt-5.5","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call-1","type":"function","function":{"name":"radar_test","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}"""
+            + "\n\ndata: [DONE]\n\n";
+        private const string _finalResponse =
+            """data: {"id":"chatcmpl-final","object":"chat.completion.chunk","created":1,"model":"gpt-5.5","choices":[{"index":0,"delta":{"role":"assistant","content":"done"},"finish_reason":null}]}"""
+            + "\n\n"
+            + """data: {"id":"chatcmpl-final","object":"chat.completion.chunk","created":1,"model":"gpt-5.5","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}"""
+            + "\n\ndata: [DONE]\n\n";
+        private int _requestCount;
+
+        protected override Task<HttpResponseMessage> SendRequestAsync(HttpRequestMessage request, CopilotRequestContext ctx)
+        {
+            var response = Interlocked.Increment(ref _requestCount) switch
+            {
+                1 => _toolResponse,
+                2 => _finalResponse,
+                _ => throw new InvalidOperationException("Unexpected offline model request."),
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(response, Encoding.UTF8, "text/event-stream"),
             });
         }
     }

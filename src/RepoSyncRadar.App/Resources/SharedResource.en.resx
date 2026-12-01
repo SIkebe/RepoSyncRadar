@@ -508,6 +508,7 @@
   <data name="Copilot.Policy.Value.Hidden" xml:space="preserve"><value>Contents hidden</value></data>
   <data name="Copilot.Policy.Value.ScopeHidden" xml:space="preserve"><value> — scope details hidden</value></data>
   <data name="Copilot.Policy.Value.EmptyAllow" xml:space="preserve"><value>Empty allowlist (admits no matching targets)</value></data>
+  <data name="Copilot.Policy.Value.EmptyExtensionSources" xml:space="preserve"><value>Empty allowlist (disables extension execution and management)</value></data>
   <data name="Copilot.Policy.Value.Intersected" xml:space="preserve"><value>Allowlists intersect across sources. The following are per-source values, not a union.</value></data>
   <data name="Copilot.Policy.Value.TrueCount" xml:space="preserve"><value> entries are true (does not guarantee availability or activation)</value></data>
   <data name="Copilot.Policy.Value.FalseCount" xml:space="preserve"><value> entries are false</value></data>
@@ -557,6 +558,7 @@
   <data name="Copilot.Policy.Item.sandbox.userPolicy" xml:space="preserve"><value>Filesystem, network, and related rules</value></data>
   <data name="Copilot.Policy.Item.allowedMcpServers" xml:space="preserve"><value>MCP server allowlist</value></data>
   <data name="Copilot.Policy.Item.deniedMcpServers" xml:space="preserve"><value>MCP server denylist</value></data>
+  <data name="Copilot.Policy.Item.allowedExtensionSources" xml:space="preserve"><value>Allowed extension sources (does not enable them)</value></data>
   <data name="Copilot.Policy.Item.mcp.serverUrl" xml:space="preserve"><value>URL pattern</value></data>
   <data name="Copilot.Policy.Item.mcp.serverCommand" xml:space="preserve"><value>Command matcher</value></data>
   <data name="Copilot.Policy.Item.mcp.serverName" xml:space="preserve"><value>Server name matcher</value></data>

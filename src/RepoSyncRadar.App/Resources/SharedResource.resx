@@ -508,6 +508,7 @@
   <data name="Copilot.Policy.Value.Hidden" xml:space="preserve"><value>内容は非表示</value></data>
   <data name="Copilot.Policy.Value.ScopeHidden" xml:space="preserve"><value> — 対象の詳細は非表示</value></data>
   <data name="Copilot.Policy.Value.EmptyAllow" xml:space="preserve"><value>空の許可リスト（対象を許可しない）</value></data>
+  <data name="Copilot.Policy.Value.EmptyExtensionSources" xml:space="preserve"><value>空の許可リスト（拡張機能の実行と管理を無効化）</value></data>
   <data name="Copilot.Policy.Value.Intersected" xml:space="preserve"><value>複数の取得元の許可リストを交差適用。以下は取得元別の報告値であり、単純な和集合ではありません。</value></data>
   <data name="Copilot.Policy.Value.TrueCount" xml:space="preserve"><value> 件が true（利用・有効化を保証しません）</value></data>
   <data name="Copilot.Policy.Value.FalseCount" xml:space="preserve"><value> 件が false</value></data>
@@ -557,6 +558,7 @@
   <data name="Copilot.Policy.Item.sandbox.userPolicy" xml:space="preserve"><value>ファイル・ネットワーク等のルール</value></data>
   <data name="Copilot.Policy.Item.allowedMcpServers" xml:space="preserve"><value>MCP サーバーの許可リスト</value></data>
   <data name="Copilot.Policy.Item.deniedMcpServers" xml:space="preserve"><value>MCP サーバーの拒否リスト</value></data>
+  <data name="Copilot.Policy.Item.allowedExtensionSources" xml:space="preserve"><value>拡張機能の許可対象（有効化はしません）</value></data>
   <data name="Copilot.Policy.Item.mcp.serverUrl" xml:space="preserve"><value>URL パターン</value></data>
   <data name="Copilot.Policy.Item.mcp.serverCommand" xml:space="preserve"><value>コマンド指定</value></data>
   <data name="Copilot.Policy.Item.mcp.serverName" xml:space="preserve"><value>サーバー名指定</value></data>

@@ -135,7 +135,7 @@ public class SessionConfigBuilderTests
     [InlineData(SessionPurpose.Triage)]
     [InlineData(SessionPurpose.Adoption)]
     [InlineData(SessionPurpose.Maintenance)]
-    public void Build_Excludes_Ambient_Extension_Sources_For_Every_Purpose(SessionPurpose purpose)
+    public void Build_Excludes_Extension_Sources_And_File_Hooks_For_Every_Purpose(SessionPurpose purpose)
     {
         var config = SessionConfigBuilder.Build(
             purpose,
@@ -146,11 +146,17 @@ public class SessionConfigBuilderTests
         Assert.False(config.ExtensionSources.User);
         Assert.False(config.ExtensionSources.Project);
         Assert.False(config.ExtensionSources.Plugins);
+        Assert.False(config.ExtensionSources.Session);
+        Assert.False(config.Hooks.EnableRepositoryHooks);
+        Assert.False(config.Hooks.EnableHostHooks);
         var clone = config.Clone();
         Assert.NotNull(clone.ExtensionSources);
         Assert.False(clone.ExtensionSources.User);
         Assert.False(clone.ExtensionSources.Project);
         Assert.False(clone.ExtensionSources.Plugins);
+        Assert.False(clone.ExtensionSources.Session);
+        Assert.False(clone.Hooks.EnableRepositoryHooks);
+        Assert.False(clone.Hooks.EnableHostHooks);
     }
 
     [Fact]

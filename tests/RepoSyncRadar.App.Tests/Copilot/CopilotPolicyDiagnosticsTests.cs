@@ -16,6 +16,66 @@ namespace RepoSyncRadar.App.Tests.Copilot;
 public sealed class CopilotPolicyDiagnosticsTests
 {
     [Theory]
+    [InlineData("{}", "Unreported")]
+    [InlineData("""{"allowedExtensionSources":null}""", "Unreported")]
+    [InlineData("""{"allowedExtensionSources":[]}""", "EmptyExtensionSources")]
+    [InlineData("""{"allowedExtensionSources":"host"}""", "Hidden")]
+    [InlineData("""{"allowedExtensionSources":{"private":"secret"}}""", "Hidden")]
+    [InlineData("""{"allowedExtensionSources":false}""", "Hidden")]
+    public void Inventory_Distinguishes_Missing_Empty_And_Invalid_Extension_Source_Lists(
+        string settings, string state)
+    {
+        var result = JsonSerializer.Deserialize<ManagedSettingsResolveResult>(
+            $$$"""
+            {"resolved":{"settings":{{{settings}}}},"layers":[{"source":"server","settings":{{{settings}}}}]}
+            """)!;
+        var snapshot = CopilotPolicyDiagnostics.FromResult(result);
+        var entry = snapshot.Groups.Single(group => group.Key == "Customization").Entries
+            .Single(row => row.Key == "allowedExtensionSources");
+
+        Assert.Equal("Copilot.Policy.Value." + state, Assert.Single(entry.Values).ResourceKey);
+        Assert.Null(entry.Overridable);
+        Assert.Equal(settings == "{}" ? [] : ["Server"], entry.Sources);
+        Assert.DoesNotContain("private", JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Inventory_Displays_Known_Extension_Sources_And_Redacts_Unknown_Values()
+    {
+        var result = JsonSerializer.Deserialize<ManagedSettingsResolveResult>("""
+            {"resolved":{"settings":{"allowedExtensionSources":["host","plugins","user","project","session","private-source"]}},
+             "layers":[{"source":"server","settings":{"allowedExtensionSources":["host","private-source"]}},
+                       {"source":"device","settings":{"allowedExtensionSources":["host"]}}]}
+            """)!;
+        var snapshot = CopilotPolicyDiagnostics.FromResult(result);
+        var entry = snapshot.Groups.SelectMany(group => group.Entries)
+            .Single(row => row.Key == "allowedExtensionSources");
+
+        Assert.Equal(["host", "plugins", "user", "project", "session"], entry.Values.Take(5).Select(value => value.Text));
+        Assert.Equal("Copilot.Policy.Value.Hidden", entry.Values[5].ResourceKey);
+        Assert.Equal(["Device", "Server"], entry.Sources.Order(StringComparer.Ordinal));
+        Assert.Null(entry.Overridable);
+        Assert.DoesNotContain("private-source", JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
+        Assert.DoesNotContain(snapshot.Groups.SelectMany(group => group.Entries), row => row.Key == "unknown");
+    }
+
+    [Fact]
+    public void Inventory_Bounds_Extension_Source_Lists()
+    {
+        var result = JsonSerializer.Deserialize<ManagedSettingsResolveResult>(JsonSerializer.Serialize(new
+        {
+            resolved = new { settings = new { allowedExtensionSources = Enumerable.Repeat("host", 40) } },
+        }))!;
+        var entry = CopilotPolicyDiagnostics.FromResult(result).Groups.SelectMany(group => group.Entries)
+            .Single(row => row.Key == "allowedExtensionSources");
+
+        Assert.Equal(33, entry.Values.Count);
+        Assert.All(entry.Values.Take(32), value => Assert.Equal("host", value.Text));
+        Assert.Equal("Copilot.Policy.Value.Truncated", entry.Values[^1].ResourceKey);
+    }
+
+    [Theory]
     [InlineData("{}", "Unreported", null)]
     [InlineData("""{"pluginAssignments":null}""", "Unreported", null)]
     [InlineData("""{"pluginAssignments":{}}""", "None", null)]

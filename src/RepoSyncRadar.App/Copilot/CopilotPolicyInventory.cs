@@ -30,8 +30,9 @@ internal static class CopilotPolicyInventory
         ["permissions.allow", "permissions.ask", "permissions.deny", "permissions.disableBypassPermissionsMode",
             "permissions.disableAssistedPermissionsMode"],
         ["sandbox", "vscode"],
-        ["allowedMcpServers", "deniedMcpServers", "strictPluginOnlyCustomization", "allowManagedMcpServersOnly",
-            "allowManagedHooksOnly", "features", "enabledPlugins", "pluginAssignments", "extraKnownMarketplaces", "strictKnownMarketplaces"],
+        ["allowedMcpServers", "deniedMcpServers", "allowedExtensionSources", "strictPluginOnlyCustomization",
+            "allowManagedMcpServersOnly", "allowManagedHooksOnly", "features", "enabledPlugins", "pluginAssignments",
+            "extraKnownMarketplaces", "strictKnownMarketplaces"],
         ["remoteControl", "forceLoginOrgs", "forceRemoteSettingsRefresh", "policyHelper", "policyHelperFailureMode", "telemetry",
             "communication", "copilotInferenceUrl"],
     ];
@@ -245,6 +246,31 @@ internal static class CopilotPolicyInventory
             return;
         }
         var element = value.Value;
+        if (key == "allowedExtensionSources")
+        {
+            if (element.ValueKind != JsonValueKind.Array)
+            {
+                AppendValue(output, State("Hidden", label));
+            }
+            else if (element.GetArrayLength() == 0)
+            {
+                AppendValue(output, State("EmptyExtensionSources", label));
+            }
+            else
+            {
+                foreach (var item in element.EnumerateArray().Take(_maxItems))
+                {
+                    var source = item.ValueKind == JsonValueKind.String ? item.GetString() : null;
+                    AppendValue(output, source is "host" or "plugins" or "user" or "project" or "session"
+                        ? new(Text: source, LabelKey: label) : State("Hidden", label));
+                }
+                if (element.GetArrayLength() > _maxItems)
+                {
+                    MarkTruncated(output);
+                }
+            }
+            return;
+        }
         if (key == "pluginAssignments")
         {
             if (element.ValueKind == JsonValueKind.Object)
