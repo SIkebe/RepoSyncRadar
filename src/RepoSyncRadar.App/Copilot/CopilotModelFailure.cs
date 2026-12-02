@@ -11,6 +11,8 @@ public enum CopilotModelFailureKind
     RequestRejected,
     ServerError,
     TransportError,
+    EmptyTurn,
+    StaticContextBlocked,
 }
 
 public sealed class CopilotModelFailureException(CopilotModelFailureKind kind, Exception innerException)
@@ -49,7 +51,14 @@ internal sealed class CopilotModelFailureCollector
             }
             else if (evt is SessionErrorEvent error)
             {
-                _failed = error.Data.ErrorType == "query" ? _latest : null;
+                _failed = error.Data.ErrorType == "query"
+                    ? error.Data.ErrorCode switch
+                    {
+                        "empty_turn" => CopilotModelFailureKind.EmptyTurn,
+                        "static_context_blocked" => CopilotModelFailureKind.StaticContextBlocked,
+                        _ => _latest,
+                    }
+                    : null;
                 _latest = null;
             }
             else if (evt is ModelCallStartEvent or AssistantTurnStartEvent or ToolExecutionStartEvent)

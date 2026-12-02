@@ -22,6 +22,8 @@
   <data name="Copilot.Failure.RequestRejected" xml:space="preserve"><value>The model rejected the request (HTTP 4xx). Check sign-in, model access, and policy before generating again.</value></data>
   <data name="Copilot.Failure.ServerError" xml:space="preserve"><value>The model service failed (HTTP 5xx). Wait before generating again.</value></data>
   <data name="Copilot.Failure.TransportError" xml:space="preserve"><value>The model connection failed. Check your network before generating again.</value></data>
+  <data name="Copilot.Failure.EmptyTurn" xml:space="preserve"><value>Copilot completed the turn without visible output.</value></data>
+  <data name="Copilot.Failure.StaticContextBlocked" xml:space="preserve"><value>The model's context budget is too small for the system instructions and tool definitions.</value></data>
   <data name="Common.Yes" xml:space="preserve"><value>Yes</value></data>
   <data name="Common.No" xml:space="preserve"><value>No</value></data>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>

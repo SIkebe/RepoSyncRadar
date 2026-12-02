@@ -45,7 +45,7 @@ public sealed class CopilotInProcessRuntimeTests
         var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("pong: in-process", response.Message);
-        Assert.Equal("1.0.119-3", status.Version);
+        Assert.Equal("1.0.119-4", status.Version);
     }
 
 #pragma warning disable MCPSDK001 // Exercise experimental public APIs against the bundled native runtime.
@@ -620,6 +620,54 @@ public sealed class CopilotInProcessRuntimeTests
     }
 
     [Theory]
+    [InlineData(false, "empty_turn", CopilotModelFailureKind.EmptyTurn)]
+    [InlineData(true, "static_context_blocked", CopilotModelFailureKind.StaticContextBlocked)]
+    public async Task Query_Error_Code_From_Native_Runtime_Is_Classified_Without_Real_Inference(
+        bool oversizedStaticContext, string code, CopilotModelFailureKind kind)
+    {
+        var handler = new EmptyModelRequestHandler();
+        var options = CopilotSessionFactory.BuildClientOptions(
+            new CopilotOptions(), NullLogger.Instance, "offline-query-error-test", "0.1.30");
+        options.Models.RequestHandler = handler;
+        options.GitHub.Token = null;
+        await using var client = new CopilotClient(options);
+        var config = SessionConfigBuilder.Build(SessionPurpose.Adoption,
+            Options.Create(new CopilotOptions()),
+            static (_, _) => Task.FromResult(PermissionDecision.Reject("Offline test denies all tools.")));
+        ConfigureOfflineProvider(config);
+        if (oversizedStaticContext)
+        {
+            config.SystemMessage = new SystemMessageConfig
+            {
+                Mode = SystemMessageMode.Append,
+                Content = string.Concat(Enumerable.Repeat("Static context budget probe. ", 4000)),
+            };
+            var model = Assert.Single(config.Inference.Models!);
+            model.MaxContextWindowTokens = 8192;
+            model.MaxPromptTokens = 4096;
+            model.MaxOutputTokens = 512;
+        }
+
+        var ct = TestContext.Current.CancellationToken;
+        var sdkSession = await client.CreateSessionAsync(config, ct);
+        var errors = new ConcurrentQueue<string>();
+        using var subscription = sdkSession.On<SessionErrorEvent>(evt =>
+            errors.Enqueue($"{evt.Data.ErrorType}:{evt.Data.ErrorCode}"));
+        await using var session = new SdkCopilotSession(sdkSession, SessionPurpose.Adoption, NullLogger.Instance, null);
+
+        var failure = await Record.ExceptionAsync(async () =>
+            await session.SendAsync("Offline query error probe.", TimeSpan.FromSeconds(90), ct));
+
+        Assert.Contains($"query:{code}", errors);
+        var classified = Assert.IsType<CopilotModelFailureException>(failure);
+        Assert.Equal(kind, classified.Kind);
+        if (!oversizedStaticContext)
+        {
+            Assert.True(handler.RequestCount > 0);
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Stopping_InProcess_Runtime_Cancels_Pending_Inference(bool forceStop)
@@ -708,6 +756,26 @@ public sealed class CopilotInProcessRuntimeTests
             {
                 Content = new StringContent("""{"error":{"message":"Synthetic invalid request","type":"invalid_request_error"}}""",
                     System.Text.Encoding.UTF8, "application/json"),
+            });
+        }
+    }
+
+    private sealed class EmptyModelRequestHandler : CopilotRequestHandler
+    {
+        private int _requestCount;
+        internal int RequestCount => Volatile.Read(ref _requestCount);
+
+        protected override Task<HttpResponseMessage> SendRequestAsync(HttpRequestMessage request, CopilotRequestContext ctx)
+        {
+            Interlocked.Increment(ref _requestCount);
+            const string response =
+                """data: {"id":"chatcmpl-empty","object":"chat.completion.chunk","created":1,"model":"gpt-5.5","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null}]}"""
+                + "\n\n"
+                + """data: {"id":"chatcmpl-empty","object":"chat.completion.chunk","created":1,"model":"gpt-5.5","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}"""
+                + "\n\ndata: [DONE]\n\n";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(response, Encoding.UTF8, "text/event-stream"),
             });
         }
     }
