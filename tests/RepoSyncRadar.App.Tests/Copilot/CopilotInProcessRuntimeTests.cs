@@ -45,7 +45,7 @@ public sealed class CopilotInProcessRuntimeTests
         var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("pong: in-process", response.Message);
-        Assert.Equal("1.0.119-1", status.Version);
+        Assert.Equal("1.0.119-3", status.Version);
     }
 
 #pragma warning disable MCPSDK001 // Exercise experimental public APIs against the bundled native runtime.
@@ -384,6 +384,8 @@ public sealed class CopilotInProcessRuntimeTests
         Assert.Equal(PermissionMode.Manual, session.PermissionModeResult.Mode);
         var initialMode = await session.Rpc.Permissions.GetModeAsync(ct);
         Assert.Equal(PermissionMode.Manual, initialMode.Mode);
+        var initialPermissions = await session.Rpc.Permissions.GetAllowAllAsync(ct);
+        Assert.Equal(false, initialPermissions.ApproveAllTools);
         var enforced = new TaskCompletionSource<SessionManagedSettingsEnforcedData>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         using var subscription = session.On<SessionManagedSettingsEnforcedEvent>(evt =>
@@ -404,6 +406,11 @@ public sealed class CopilotInProcessRuntimeTests
         var capabilities = await session.Rpc.Permissions.GetCapabilitiesAsync(ct);
         Assert.False(capabilities.AssistedApproval);
         Assert.False(capabilities.BypassPermissions);
+        var approveAllError = await Assert.ThrowsAsync<RemoteRpcException>(
+            () => session.Rpc.Permissions.SetApproveAllAsync(true, cancellationToken: ct));
+        Assert.Contains("disabled by policy", approveAllError.Message, StringComparison.OrdinalIgnoreCase);
+        var currentPermissions = await session.Rpc.Permissions.GetAllowAllAsync(ct);
+        Assert.Equal(false, currentPermissions.ApproveAllTools);
     }
 
     [Fact]

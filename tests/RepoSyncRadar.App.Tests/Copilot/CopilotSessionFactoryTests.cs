@@ -48,6 +48,23 @@ public sealed class CopilotSessionFactoryTests
     {
         Assert.Throws<InvalidOperationException>(() => CopilotSessionFactory.ValidatePermissionMode(null));
     }
+
+    [Fact]
+    public void ValidateNoBlanketToolApproval_Accepts_Confirmed_False()
+    {
+        CopilotSessionFactory.ValidateNoBlanketToolApproval(false);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(null)]
+    public void ValidateNoBlanketToolApproval_Rejects_Enabled_Or_Unreported(bool? approveAllTools)
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => CopilotSessionFactory.ValidateNoBlanketToolApproval(approveAllTools));
+
+        Assert.Equal("Copilot did not confirm that blanket tool approval is disabled for the session.", exception.Message);
+    }
 #pragma warning restore MCPSDK001
 
     [Fact]
