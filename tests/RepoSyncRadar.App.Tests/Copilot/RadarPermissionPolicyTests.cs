@@ -420,6 +420,30 @@ public class RadarPermissionPolicyTests
         await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Shell_ReadOnly_Hint_Does_Not_Bypass_Host_Denial(bool? readOnly, bool managedApprovalRequired)
+    {
+        var request = NewShell("tc-read-only", "git status", managedApprovalRequired);
+        request.ReadOnly = readOnly;
+        var restored = Assert.IsType<PermissionRequestShell>(
+            JsonSerializer.Deserialize<PermissionRequest>(JsonSerializer.Serialize<PermissionRequest>(request)));
+        Assert.Equal(readOnly, restored.ReadOnly);
+        var prompt = Substitute.For<IPermissionPrompt>();
+
+        var result = await CreatePolicy(prompt).HandleAsync(restored, _invocation);
+
+        Assert.Equal(_userNotAvailableKind, result.Kind);
+        AssertDecisionContext(
+            result,
+            PermissionDecisionOutcome.AutopilotDenied,
+            PermissionDecisionSource.HostPolicy);
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Managed_Shell_Remains_DeniedByRules_Without_Prompt()
     {

@@ -41,7 +41,7 @@ public sealed class CopilotInProcessRuntimeTests
         var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("pong: in-process", response.Message);
-        Assert.Equal("1.0.118", status.Version);
+        Assert.Equal("1.0.119-0", status.Version);
     }
 
 #pragma warning disable MCPSDK001 // Exercise experimental public APIs against the bundled native runtime.
@@ -128,6 +128,104 @@ public sealed class CopilotInProcessRuntimeTests
         finally
         {
             Directory.Delete(home, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Host_Hook_Selection_Controls_Plugin_Hooks_Without_Workspace_Trust_Grant(bool hostHooksEnabled)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Path.Combine(Path.GetTempPath(), $"reposyncradar-plugin-hooks-{Guid.NewGuid():N}");
+        var workspace = Path.Combine(root, "workspace");
+        var plugin = Path.Combine(root, "plugin");
+        var home = Path.Combine(root, "home");
+        var marker = Path.Combine(root, "hook-invoked.txt");
+        Directory.CreateDirectory(workspace);
+        Directory.CreateDirectory(plugin);
+        Directory.CreateDirectory(home);
+        try
+        {
+            await File.WriteAllTextAsync(
+                Path.Combine(plugin, "plugin.json"), """{"name":"hook-fixture","version":"1.0.0"}""", ct);
+            var escapedMarker = marker.Replace("'", "''", StringComparison.Ordinal);
+            var hookJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                version = 1,
+                hooks = new
+                {
+                    preToolUse = new[]
+                    {
+                        new
+                        {
+                            type = "command",
+                            powershell = $"Set-Content -LiteralPath '{escapedMarker}' -Value invoked",
+                            timeoutSec = 60,
+                        },
+                    },
+                },
+            });
+            await File.WriteAllTextAsync(Path.Combine(plugin, "hooks.json"), hookJson, ct);
+            var copilot = new CopilotOptions { CopilotHome = home, Streaming = true };
+            var options = CopilotSessionFactory.BuildClientOptions(
+                copilot, NullLogger.Instance, "offline-plugin-hook-test", "0.1.30");
+            options.Models.RequestHandler = new ToolCallingModelRequestHandler();
+            options.GitHub.Token = null;
+            await using var client = new CopilotClient(options);
+            var before = new TaskCompletionSource<(PreToolUseHookInput Input, string? SessionId)>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var after = new TaskCompletionSource<(PostToolUseHookInput Input, string? SessionId)>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var tool = AIFunctionFactory.Create(
+                () => "synthetic result",
+                new AIFunctionFactoryOptions { Name = "radar_test", Description = "A synthetic offline tool." });
+            var config = SessionConfigBuilder.Build(
+                SessionPurpose.Adoption,
+                Options.Create(copilot),
+                static (_, _) => Task.FromResult(PermissionDecision.ApproveOnce()),
+                tools: [tool]);
+            ConfigureOfflineProvider(config);
+            config.WorkingDirectory = workspace;
+            config.ConfigDirectory = home;
+            config.Plugins.Directories = [plugin];
+            config.Hooks.EnableHostHooks = hostHooksEnabled;
+            Assert.Null(config.Filesystem.TrustWorkingDirectory);
+            var availableTools = new ToolSet();
+            availableTools.AddCustom("radar_test");
+            config.Tools.AvailableTools = availableTools;
+            config.Hooks.Handlers = new SessionHooks
+            {
+                OnPreToolUse = (input, invocation) =>
+                {
+                    before.TrySetResult((input, invocation.SessionId));
+                    return Task.FromResult<PreToolUseHookOutput?>(null);
+                },
+                OnPostToolUse = (input, invocation) =>
+                {
+                    after.TrySetResult((input, invocation.SessionId));
+                    return Task.FromResult<PostToolUseHookOutput?>(null);
+                },
+            };
+
+            await using var session = await client.CreateSessionAsync(config, ct);
+            var response = await session.SendAndWaitAsync("Call radar_test.", TimeSpan.FromSeconds(90), ct);
+            var pre = await before.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+            var post = await after.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+
+            Assert.Equal(hostHooksEnabled, File.Exists(marker));
+            Assert.Equal("done", response?.Data.Content);
+            Assert.Equal(session.SessionId, pre.SessionId);
+            Assert.Equal(session.SessionId, post.SessionId);
+            Assert.Equal("radar_test", pre.Input.ToolName);
+            Assert.Equal(pre.Input.ToolName, post.Input.ToolName);
+            Assert.False(string.IsNullOrWhiteSpace(pre.Input.ToolCallId));
+            Assert.Equal(pre.Input.ToolCallId, post.Input.ToolCallId);
+            Assert.NotNull(post.Input.ToolResult);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 
