@@ -486,6 +486,51 @@ public class RadarPermissionPolicyTests
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Workflow_Arguments_Do_Not_Change_Denial_Or_Appear_In_Logs(
+        bool hasArguments, bool managedApprovalRequired)
+    {
+        const string privateValue = "private-workflow-argument";
+        var request = new PermissionRequestWorkflow
+        {
+            ApprovalKey = "workflow-fixture",
+            Args = hasArguments ? JsonSerializer.SerializeToElement(new { input = privateValue }) : null,
+            CanPersistApproval = false,
+            Description = "A synthetic workflow.",
+            ManagedApprovalRequired = managedApprovalRequired,
+            Name = "fixture",
+            Operation = new WorkflowPermissionOperation("run"),
+            Phases = [],
+            ToolCallId = "tc-workflow",
+        };
+        var restored = Assert.IsType<PermissionRequestWorkflow>(
+            JsonSerializer.Deserialize<PermissionRequest>(JsonSerializer.Serialize<PermissionRequest>(request)));
+        Assert.Equal(hasArguments, restored.Args.HasValue);
+        if (hasArguments)
+        {
+            Assert.Equal(privateValue, restored.Args?.GetProperty("input").GetString());
+        }
+        var prompt = Substitute.For<IPermissionPrompt>();
+        var logger = new CapturingLogger();
+        var policy = new RadarPermissionPolicy(
+            new UrlAllowList(Options.Create(new CopilotOptions())), prompt, logger);
+
+        var result = await policy.HandleAsync(restored, _invocation);
+
+        Assert.Equal(_userNotAvailableKind, result.Kind);
+        AssertDecisionContext(
+            result,
+            PermissionDecisionOutcome.AutopilotDenied,
+            PermissionDecisionSource.HostPolicy);
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        Assert.NotEmpty(logger.Entries);
+        Assert.All(logger.Entries, entry =>
+            Assert.DoesNotContain(privateValue, entry.Message, StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData(null, false)]
     [InlineData("radar_list_commits", false)]
     [InlineData("docs.github.com", true)]

@@ -1,5 +1,7 @@
 using Microsoft.Copilot;
 using Microsoft.Copilot.Rpc;
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -16,6 +18,8 @@ namespace RepoSyncRadar.App.Tests.Copilot;
 
 public sealed class CopilotInProcessRuntimeTests
 {
+    private static readonly string[] HookCommandArgs = ["/d", "/c", "echo invoked > hook-invoked.txt"];
+
     [Fact]
     public void Native_Library_Matches_The_Bundled_Runtime_Node()
     {
@@ -41,7 +45,7 @@ public sealed class CopilotInProcessRuntimeTests
         var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("pong: in-process", response.Message);
-        Assert.Equal("1.0.119-0", status.Version);
+        Assert.Equal("1.0.119-1", status.Version);
     }
 
 #pragma warning disable MCPSDK001 // Exercise experimental public APIs against the bundled native runtime.
@@ -57,7 +61,6 @@ public sealed class CopilotInProcessRuntimeTests
         Directory.CreateDirectory(hookDirectory);
         try
         {
-            var escapedMarker = marker.Replace("'", "''", StringComparison.Ordinal);
             var hookJson = System.Text.Json.JsonSerializer.Serialize(new
             {
                 version = 1,
@@ -65,7 +68,14 @@ public sealed class CopilotInProcessRuntimeTests
                 {
                     preToolUse = new[]
                     {
-                        new { type = "command", powershell = $"Set-Content -LiteralPath '{escapedMarker}' -Value invoked" },
+                        new
+                        {
+                            type = "command",
+                            exec = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                            args = HookCommandArgs,
+                            cwd = home,
+                            timeoutSec = 60,
+                        },
                     },
                 },
             });
@@ -111,11 +121,14 @@ public sealed class CopilotInProcessRuntimeTests
             };
 
             await using var session = await client.CreateSessionAsync(config, ct);
-            var response = await session.SendAndWaitAsync("Call radar_test.", TimeSpan.FromSeconds(45), ct);
+            var hookEvents = new ConcurrentQueue<string>();
+            using var subscription = CaptureHookEvents(session, hookEvents);
+            var response = await session.SendAndWaitAsync("Call radar_test.", TimeSpan.FromSeconds(90), ct);
+
+            Assert.True(hostHooksEnabled == File.Exists(marker),
+                $"Host hooks enabled: {hostHooksEnabled}; response: {response?.Data.Content}; hook events: {string.Join("; ", hookEvents)}");
             var pre = await before.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
             var post = await after.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
-
-            Assert.Equal(hostHooksEnabled, File.Exists(marker));
             Assert.Equal("done", response?.Data.Content);
             Assert.Equal(session.SessionId, pre.SessionId);
             Assert.Equal(session.SessionId, post.SessionId);
@@ -132,9 +145,11 @@ public sealed class CopilotInProcessRuntimeTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Host_Hook_Selection_Controls_Plugin_Hooks_Without_Workspace_Trust_Grant(bool hostHooksEnabled)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    public async Task Host_Hook_Selection_Controls_Plugin_Hooks_Across_Trust_And_Config_Discovery(
+        bool hostHooksEnabled, bool trustWorkingDirectory, bool enableConfigDiscovery)
     {
         var ct = TestContext.Current.CancellationToken;
         var root = Path.Combine(Path.GetTempPath(), $"reposyncradar-plugin-hooks-{Guid.NewGuid():N}");
@@ -149,7 +164,6 @@ public sealed class CopilotInProcessRuntimeTests
         {
             await File.WriteAllTextAsync(
                 Path.Combine(plugin, "plugin.json"), """{"name":"hook-fixture","version":"1.0.0"}""", ct);
-            var escapedMarker = marker.Replace("'", "''", StringComparison.Ordinal);
             var hookJson = System.Text.Json.JsonSerializer.Serialize(new
             {
                 version = 1,
@@ -160,7 +174,9 @@ public sealed class CopilotInProcessRuntimeTests
                         new
                         {
                             type = "command",
-                            powershell = $"Set-Content -LiteralPath '{escapedMarker}' -Value invoked",
+                            exec = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                            args = HookCommandArgs,
+                            cwd = root,
                             timeoutSec = 60,
                         },
                     },
@@ -190,7 +206,15 @@ public sealed class CopilotInProcessRuntimeTests
             config.ConfigDirectory = home;
             config.Plugins.Directories = [plugin];
             config.Hooks.EnableHostHooks = hostHooksEnabled;
-            Assert.Null(config.Filesystem.TrustWorkingDirectory);
+            if (trustWorkingDirectory)
+            {
+                config.Filesystem.TrustWorkingDirectory = WorkingDirectoryTrust.Session;
+            }
+            if (enableConfigDiscovery)
+            {
+                config.EnableConfigDiscovery = true;
+                config.Extensions.Enabled = false;
+            }
             var availableTools = new ToolSet();
             availableTools.AddCustom("radar_test");
             config.Tools.AvailableTools = availableTools;
@@ -209,11 +233,18 @@ public sealed class CopilotInProcessRuntimeTests
             };
 
             await using var session = await client.CreateSessionAsync(config, ct);
+            var metadata = await session.Rpc.Metadata.SnapshotAsync(ct);
+            var hookEvents = new ConcurrentQueue<string>();
+            using var subscription = CaptureHookEvents(session, hookEvents);
             var response = await session.SendAndWaitAsync("Call radar_test.", TimeSpan.FromSeconds(90), ct);
+
+            Assert.True(hostHooksEnabled == File.Exists(marker),
+                $"Host hooks enabled: {hostHooksEnabled}; response: {response?.Data.Content}; hook events: {string.Join("; ", hookEvents)}");
             var pre = await before.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
             var post = await after.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
 
-            Assert.Equal(hostHooksEnabled, File.Exists(marker));
+            Assert.Equal(trustWorkingDirectory, metadata.AuthoritativeWorkspaceTrust);
+            Assert.Equal(enableConfigDiscovery, metadata.EnableConfigDiscovery);
             Assert.Equal("done", response?.Data.Content);
             Assert.Equal(session.SessionId, pre.SessionId);
             Assert.Equal(session.SessionId, post.SessionId);
@@ -227,6 +258,13 @@ public sealed class CopilotInProcessRuntimeTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static IDisposable CaptureHookEvents(CopilotSession session, ConcurrentQueue<string> hookEvents)
+    {
+        var elapsed = Stopwatch.StartNew();
+        return session.On<HookEndEvent>(evt => hookEvents.Enqueue(
+            $"{elapsed.Elapsed}: {evt.Data.HookType}: success={evt.Data.Success}, error={evt.Data.Error?.Message}"));
     }
 
     [Theory]

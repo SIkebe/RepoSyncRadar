@@ -175,7 +175,7 @@ Preview / experimental 機能を採用するときは、利用理由、public AP
 変更した範囲に応じてテストを追加・更新する。
 
 - SDK option wiring: `CopilotSessionFactoryTests`
-- Native runtime probes: SDK を直接参照する test host で実行し、現在版の asset-copy targets が動くことを確認する。transitive App reference だけでは旧 native payload がテスト出力に残る場合があるため、managed SDK の版や ping 成功だけを新 RPC/event の対応証明にしない。pending inference の cancellation は待機操作の `OperationCanceledException` で確認する。unwind 中に dispose される別の token callback は実行前に解除される場合がある。
+- Native runtime probes: SDK を直接参照する test host で実行し、現在版の asset-copy targets が動くことを確認する。transitive App reference だけでは旧 native payload がテスト出力に残る場合があるため、managed SDK の版や ping 成功だけを新 RPC/event の対応証明にしない。pending inference の cancellation は待機操作の `OperationCanceledException` で確認する。unwind 中に dispose される別の token callback は実行前に解除される場合がある。Windows の command hook fixture は `timeoutSec` を明示し、送信待ちをそれより長くする。marker 不在時は `hook.end` の error を出し、timeout と設定誤りを区別する。session metadata の host trust grant を永続化された folder trust と混同せず、nullable な MCP policy を実際の server 使用状況と同一視しない。
 - config binding/post-configure: `OptionsValidationTests`
 - local settings round-trip: `FileLocalAppSettingsStoreTests`
 - session config/tool filters: `SessionConfigBuilderTests`
