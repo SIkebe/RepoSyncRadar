@@ -611,9 +611,17 @@ public sealed class CopilotInProcessRuntimeTests
         protected override async Task<HttpResponseMessage> SendRequestAsync(
             HttpRequestMessage request, CopilotRequestContext ctx)
         {
-            using var registration = ctx.CancellationToken.Register(() => Cancelled.TrySetResult());
             Started.TrySetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, ctx.CancellationToken);
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, ctx.CancellationToken);
+            }
+            catch (OperationCanceledException) when (ctx.CancellationToken.IsCancellationRequested)
+            {
+                Cancelled.TrySetResult();
+                throw;
+            }
+
             throw new InvalidOperationException("The pending inference must end through cancellation.");
         }
     }
