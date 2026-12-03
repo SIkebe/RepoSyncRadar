@@ -136,6 +136,8 @@ public sealed partial class CopilotSessionFactory : ICopilotSessionFactory
         try
         {
             ValidatePermissionMode(session.PermissionModeResult);
+            var permissions = await session.Rpc.Permissions.GetAllowAllAsync(cancellationToken).ConfigureAwait(false);
+            ValidateNoBlanketToolApproval(permissions.ApproveAllTools);
         }
         catch
         {
@@ -153,6 +155,14 @@ public sealed partial class CopilotSessionFactory : ICopilotSessionFactory
         if (result is not { Success: true } || result.Mode != PermissionMode.Manual)
         {
             throw new InvalidOperationException("Copilot did not confirm manual permission mode for the session.");
+        }
+    }
+
+    internal static void ValidateNoBlanketToolApproval(bool? approveAllTools)
+    {
+        if (approveAllTools is not false)
+        {
+            throw new InvalidOperationException("Copilot did not confirm that blanket tool approval is disabled for the session.");
         }
     }
 #pragma warning restore MCPSDK001

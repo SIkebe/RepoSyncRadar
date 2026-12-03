@@ -22,6 +22,8 @@
   <data name="Copilot.Failure.RequestRejected" xml:space="preserve"><value>モデルがリクエストを拒否しました（HTTP 4xx）。サインイン、モデルの利用権限、ポリシーを確認してから再生成してください。</value></data>
   <data name="Copilot.Failure.ServerError" xml:space="preserve"><value>モデルのサービス側で障害が発生しました（HTTP 5xx）。時間を置いてから再生成してください。</value></data>
   <data name="Copilot.Failure.TransportError" xml:space="preserve"><value>モデルとの通信に失敗しました。ネットワークを確認してから再生成してください。</value></data>
+  <data name="Copilot.Failure.EmptyTurn" xml:space="preserve"><value>Copilot の処理が表示可能な出力を返さずに終了しました。</value></data>
+  <data name="Copilot.Failure.StaticContextBlocked" xml:space="preserve"><value>システム指示とツール定義がモデルのコンテキスト枠を超えたため、処理できませんでした。</value></data>
   <data name="Common.Yes" xml:space="preserve"><value>あり</value></data>
   <data name="Common.No" xml:space="preserve"><value>なし</value></data>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>

@@ -51,6 +51,60 @@ public sealed class CopilotModelFailureTests
     }
 
     [Theory]
+    [InlineData("empty_turn", CopilotModelFailureKind.EmptyTurn)]
+    [InlineData("static_context_blocked", CopilotModelFailureKind.StaticContextBlocked)]
+    public void Query_Error_Code_Classifies_Without_A_Model_Result(string code, CopilotModelFailureKind kind)
+    {
+        var collector = new CopilotModelFailureCollector();
+        collector.Observe(CodedError(code));
+        var original = new InvalidOperationException("runtime error");
+
+        var classified = Assert.IsType<CopilotModelFailureException>(collector.Classify(original));
+
+        Assert.Equal(kind, classified.Kind);
+        Assert.Same(original, classified.InnerException);
+        Assert.Null(collector.Classify(new OperationCanceledException(TestContext.Current.CancellationToken)));
+        Assert.Null(collector.Classify(new TimeoutException()));
+    }
+
+    [Theory]
+    [InlineData("empty_turn")]
+    [InlineData("static_context_blocked")]
+    public void Coded_NonQuery_And_Subagent_Errors_Do_Not_Classify_Root_Send(string code)
+    {
+        var collector = new CopilotModelFailureCollector();
+        collector.Observe(CodedError(code, "notification"));
+        Assert.Null(collector.Classify(new InvalidOperationException()));
+
+        var subagentError = CodedError(code);
+        subagentError.AgentId = "subagent";
+        collector.Observe(subagentError);
+        Assert.Null(collector.Classify(new InvalidOperationException()));
+    }
+
+    [Fact]
+    public void Unknown_Query_Error_Code_Preserves_Final_Model_Result()
+    {
+        var collector = new CopilotModelFailureCollector();
+        collector.Observe(Final("http_429"));
+        collector.Observe(CodedError("future_unknown"));
+
+        var classified = Assert.IsType<CopilotModelFailureException>(collector.Classify(new InvalidOperationException()));
+        Assert.Equal(CopilotModelFailureKind.RateLimited, classified.Kind);
+    }
+
+    [Fact]
+    public void Known_Query_Error_Code_Takes_Precedence_Over_Model_Result()
+    {
+        var collector = new CopilotModelFailureCollector();
+        collector.Observe(Final("http_429"));
+        collector.Observe(CodedError("static_context_blocked"));
+
+        var classified = Assert.IsType<CopilotModelFailureException>(collector.Classify(new InvalidOperationException()));
+        Assert.Equal(CopilotModelFailureKind.StaticContextBlocked, classified.Kind);
+    }
+
+    [Theory]
     [InlineData("success")]
     [InlineData("other_error")]
     [InlineData("future_unknown")]
@@ -154,4 +208,7 @@ public sealed class CopilotModelFailureTests
 
     private static SessionEvent Error(string errorType = "query")
         => SessionEvent.FromJson($$$"""{"type":"session.error","data":{"errorType":"{{{errorType}}}","message":"synthetic"}}""");
+
+    private static SessionEvent CodedError(string code, string errorType = "query")
+        => SessionEvent.FromJson($$$"""{"type":"session.error","data":{"errorType":"{{{errorType}}}","errorCode":"{{{code}}}","message":"synthetic"}}""");
 }

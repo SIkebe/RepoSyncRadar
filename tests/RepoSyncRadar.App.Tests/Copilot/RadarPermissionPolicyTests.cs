@@ -420,6 +420,30 @@ public class RadarPermissionPolicyTests
         await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Shell_ReadOnly_Hint_Does_Not_Bypass_Host_Denial(bool? readOnly, bool managedApprovalRequired)
+    {
+        var request = NewShell("tc-read-only", "git status", managedApprovalRequired);
+        request.ReadOnly = readOnly;
+        var restored = Assert.IsType<PermissionRequestShell>(
+            JsonSerializer.Deserialize<PermissionRequest>(JsonSerializer.Serialize<PermissionRequest>(request)));
+        Assert.Equal(readOnly, restored.ReadOnly);
+        var prompt = Substitute.For<IPermissionPrompt>();
+
+        var result = await CreatePolicy(prompt).HandleAsync(restored, _invocation);
+
+        Assert.Equal(_userNotAvailableKind, result.Kind);
+        AssertDecisionContext(
+            result,
+            PermissionDecisionOutcome.AutopilotDenied,
+            PermissionDecisionSource.HostPolicy);
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Managed_Shell_Remains_DeniedByRules_Without_Prompt()
     {
@@ -459,6 +483,51 @@ public class RadarPermissionPolicyTests
 
         Assert.Equal(_userNotAvailableKind, result.Kind);
         await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Workflow_Arguments_Do_Not_Change_Denial_Or_Appear_In_Logs(
+        bool hasArguments, bool managedApprovalRequired)
+    {
+        const string privateValue = "private-workflow-argument";
+        var request = new PermissionRequestWorkflow
+        {
+            ApprovalKey = "workflow-fixture",
+            Args = hasArguments ? JsonSerializer.SerializeToElement(new { input = privateValue }) : null,
+            CanPersistApproval = false,
+            Description = "A synthetic workflow.",
+            ManagedApprovalRequired = managedApprovalRequired,
+            Name = "fixture",
+            Operation = new WorkflowPermissionOperation("run"),
+            Phases = [],
+            ToolCallId = "tc-workflow",
+        };
+        var restored = Assert.IsType<PermissionRequestWorkflow>(
+            JsonSerializer.Deserialize<PermissionRequest>(JsonSerializer.Serialize<PermissionRequest>(request)));
+        Assert.Equal(hasArguments, restored.Args.HasValue);
+        if (hasArguments)
+        {
+            Assert.Equal(privateValue, restored.Args?.GetProperty("input").GetString());
+        }
+        var prompt = Substitute.For<IPermissionPrompt>();
+        var logger = new CapturingLogger();
+        var policy = new RadarPermissionPolicy(
+            new UrlAllowList(Options.Create(new CopilotOptions())), prompt, logger);
+
+        var result = await policy.HandleAsync(restored, _invocation);
+
+        Assert.Equal(_userNotAvailableKind, result.Kind);
+        AssertDecisionContext(
+            result,
+            PermissionDecisionOutcome.AutopilotDenied,
+            PermissionDecisionSource.HostPolicy);
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        Assert.NotEmpty(logger.Entries);
+        Assert.All(logger.Entries, entry =>
+            Assert.DoesNotContain(privateValue, entry.Message, StringComparison.Ordinal));
     }
 
     [Theory]

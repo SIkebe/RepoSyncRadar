@@ -557,9 +557,12 @@ public sealed class AppHeaderTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Triage_Failure_Shows_Error_Without_Publishing_Broadcaster(bool classified)
+    [InlineData(null, "network down")]
+    [InlineData(CopilotModelFailureKind.RateLimited, "レート制限")]
+    [InlineData(CopilotModelFailureKind.EmptyTurn, "表示可能な出力")]
+    [InlineData(CopilotModelFailureKind.StaticContextBlocked, "コンテキスト枠")]
+    public void Triage_Failure_Shows_Error_Without_Publishing_Broadcaster(
+        CopilotModelFailureKind? failureKind, string expectedMessage)
     {
         var session = Substitute.For<IGitHubAuthSession>();
         session
@@ -572,8 +575,8 @@ public sealed class AppHeaderTests
         var sp = BuildServices(session, out var agent, out var broadcaster);
         agent
             .RunMorningTriageAsync(Arg.Any<IProgress<string>?>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(classified
-                ? new CopilotModelFailureException(CopilotModelFailureKind.RateLimited, new InvalidOperationException("private-model-details"))
+            .ThrowsAsync(failureKind is { } kind
+                ? new CopilotModelFailureException(kind, new InvalidOperationException("private-model-details"))
                 : new InvalidOperationException("network down"));
 
         using var ctx = new Bunit.BunitContext();
@@ -584,7 +587,7 @@ public sealed class AppHeaderTests
 
         var err = cut.Find("[data-testid=\"app-header-error\"]");
         Assert.Contains("Triage 失敗", err.TextContent);
-        Assert.Contains(classified ? "レート制限" : "network down", err.TextContent);
+        Assert.Contains(expectedMessage, err.TextContent);
         Assert.DoesNotContain("private-model-details", err.TextContent, StringComparison.Ordinal);
         broadcaster.DidNotReceive().Publish();
     }
