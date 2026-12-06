@@ -555,6 +555,8 @@
   <data name="Copilot.Policy.Item.sandbox.auth" xml:space="preserve"><value>認証の引き継ぎ</value></data>
   <data name="Copilot.Policy.Item.sandbox.auth.git" xml:space="preserve"><value>Git 認証</value></data>
   <data name="Copilot.Policy.Item.sandbox.auth.gh" xml:space="preserve"><value>GitHub CLI 認証</value></data>
+  <data name="Copilot.Policy.Item.sandbox.permissions" xml:space="preserve"><value>隔離実行時の権限上書き</value></data>
+  <data name="Copilot.Policy.Item.sandbox.permissions.disableBypassPermissionsMode" xml:space="preserve"><value>隔離実行時の権限迂回禁止の上書き（合成値）</value></data>
   <data name="Copilot.Policy.Item.sandbox.allowDevToolAccess" xml:space="preserve"><value>開発ツールへのアクセス</value></data>
   <data name="Copilot.Policy.Item.sandbox.learningMode" xml:space="preserve"><value>学習モード</value></data>
   <data name="Copilot.Policy.Item.sandbox.userPolicy" xml:space="preserve"><value>ファイル・ネットワーク等のルール</value></data>

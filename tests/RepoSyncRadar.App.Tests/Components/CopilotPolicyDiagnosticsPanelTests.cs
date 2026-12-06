@@ -40,6 +40,7 @@ public sealed class CopilotPolicyDiagnosticsPanelTests
             Assert.Contains("対象外", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("内容は非表示", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("プラグインの管理割り当て", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("隔離実行時の権限迂回禁止の上書き", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("拡張機能の許可対象", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("session", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("実セッションでの適用確認ではありません", cut.Markup, StringComparison.Ordinal);
@@ -78,7 +79,8 @@ public sealed class CopilotPolicyDiagnosticsPanelTests
                 "settings":{
                   "model":"gpt-5.5","autoTier":"intelligence","effortLevel":"high",
                   "permissions":{"deny":["shell","read:/private/file"],"ask":["write"],"disableBypassPermissionsMode":"disable"},
-                  "sandbox":{"enabled":true,"allowBypass":false,"auth":{"git":true,"gh":false},"userPolicy":{"filesystem":{"private":"private"}}},
+                  "sandbox":{"enabled":true,"allowBypass":false,"permissions":{"disableBypassPermissionsMode":false},
+                      "auth":{"git":true,"gh":false},"userPolicy":{"filesystem":{"private":"private"}}},
                   "allowedMcpServers":[{"serverUrl":"https://private.example"}],"deniedMcpServers":[],
                   "allowedExtensionSources":["host","session","private-source"],
                   "strictPluginOnlyCustomization":["skills","hooks"],"allowManagedMcpServersOnly":true,
@@ -98,7 +100,8 @@ public sealed class CopilotPolicyDiagnosticsPanelTests
               "meta":{"model":{"overridable":true,"source":"server"},"autoTier":{"overridable":false,"source":"device"},
                       "effortLevel":{"overridable":false,"source":"server","requested":"max"}},
               "layers":[
-                  {"source":"server","settings":{"permissions":{"allow":["read","write"]}}},
+                  {"source":"server","settings":{"permissions":{"allow":["read","write"]},
+                      "sandbox":{"enabled":true,"permissions":{"disableBypassPermissionsMode":false}}}},
                   {"source":"device","settings":{"permissions":{"allow":["read"],"deny":["shell"]}}}
               ],
               "diagnostics":[{"message":"private refresh served from cache","path":"permissions.allow","severity":"warning"}]

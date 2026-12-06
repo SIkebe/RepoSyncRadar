@@ -555,6 +555,8 @@
   <data name="Copilot.Policy.Item.sandbox.auth" xml:space="preserve"><value>Authentication passthrough</value></data>
   <data name="Copilot.Policy.Item.sandbox.auth.git" xml:space="preserve"><value>Git authentication</value></data>
   <data name="Copilot.Policy.Item.sandbox.auth.gh" xml:space="preserve"><value>GitHub CLI authentication</value></data>
+  <data name="Copilot.Policy.Item.sandbox.permissions" xml:space="preserve"><value>Sandbox permission overrides</value></data>
+  <data name="Copilot.Policy.Item.sandbox.permissions.disableBypassPermissionsMode" xml:space="preserve"><value>Sandbox permission bypass restriction override (composed)</value></data>
   <data name="Copilot.Policy.Item.sandbox.allowDevToolAccess" xml:space="preserve"><value>Developer tool access</value></data>
   <data name="Copilot.Policy.Item.sandbox.learningMode" xml:space="preserve"><value>Learning mode</value></data>
   <data name="Copilot.Policy.Item.sandbox.userPolicy" xml:space="preserve"><value>Filesystem, network, and related rules</value></data>

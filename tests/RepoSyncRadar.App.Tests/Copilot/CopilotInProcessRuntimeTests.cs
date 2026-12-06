@@ -567,6 +567,76 @@ public sealed class CopilotInProcessRuntimeTests
     }
 
     [Theory]
+    [InlineData(true, "Yes")]
+    [InlineData(false, "No")]
+    public async Task Sandbox_Permission_Override_From_Native_Policy_Is_Displayed(bool disabled, string state)
+    {
+        await using var client = new CopilotClient(CopilotSessionFactory.BuildClientOptions(
+            new CopilotOptions(), NullLogger.Instance, "offline-sandbox-policy-test", "0.1.30"));
+        var ct = TestContext.Current.CancellationToken;
+        await client.StartAsync(ct);
+        var settings = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            permissions = new { disableBypassPermissionsMode = true },
+            sandbox = new { enabled = true, permissions = new { disableBypassPermissionsMode = disabled } },
+        });
+        var validated = await client.Rpc.ManagedSettings.ValidateAsync(settings, layer: "server", cancellationToken: ct);
+        Assert.True(validated.Valid);
+        var composed = await client.Rpc.ManagedSettings.ComposeAsync(
+            [new() { Source = ManagedSettingsChannel.Server, Settings = validated.Settings }], ct);
+        var result = new ManagedSettingsResolveResult
+        {
+            Resolved = composed.Resolved, Values = composed.Values, Meta = composed.Meta,
+            Layers = composed.Layers, Diagnostics = composed.Diagnostics,
+        };
+        var row = CopilotPolicyDiagnostics.FromResult(result).Groups.SelectMany(group => group.Entries)
+            .Single(entry => entry.Key == "sandbox");
+
+        var value = Assert.Single(row.Values,
+            item => item.LabelKey == "Copilot.Policy.Item.sandbox.permissions.disableBypassPermissionsMode");
+        Assert.Equal($"Copilot.Policy.Value.{state}", value.ResourceKey);
+        Assert.Equal(["Server"], row.Sources);
+    }
+
+    [Theory]
+    [InlineData("""{"permissions":{"disableBypassPermissionsMode":true},"sandbox":{"permissions":{"disableBypassPermissionsMode":true}}}""")]
+    [InlineData("""{"permissions":{"disableBypassPermissionsMode":true}}""")]
+    public async Task Sandbox_Override_Composes_Root_Restrictions_And_Sources(string deviceSettings)
+    {
+        await using var client = new CopilotClient(CopilotSessionFactory.BuildClientOptions(
+            new CopilotOptions(), NullLogger.Instance, "offline-sandbox-layers-test", "0.1.30"));
+        var ct = TestContext.Current.CancellationToken;
+        await client.StartAsync(ct);
+        var server = await client.Rpc.ManagedSettings.ValidateAsync(
+            """{"permissions":{"disableBypassPermissionsMode":true},"sandbox":{"permissions":{"disableBypassPermissionsMode":false}}}""",
+            layer: "server", cancellationToken: ct);
+        var device = await client.Rpc.ManagedSettings.ValidateAsync(deviceSettings, layer: "device", cancellationToken: ct);
+        Assert.True(server.Valid);
+        Assert.True(device.Valid);
+        var composed = await client.Rpc.ManagedSettings.ComposeAsync(
+            [
+                new() { Source = ManagedSettingsChannel.Server, Settings = server.Settings },
+                new() { Source = ManagedSettingsChannel.Device, Settings = device.Settings },
+            ], ct);
+        var result = new ManagedSettingsResolveResult
+        {
+            Resolved = composed.Resolved, Values = composed.Values, Meta = composed.Meta,
+            Layers = composed.Layers, Diagnostics = composed.Diagnostics,
+        };
+        var row = CopilotPolicyDiagnostics.FromResult(result).Groups.SelectMany(group => group.Entries)
+            .Single(entry => entry.Key == "sandbox");
+
+        var value = Assert.Single(row.Values,
+            item => item.LabelKey == "Copilot.Policy.Item.sandbox.permissions.disableBypassPermissionsMode");
+        Assert.Equal("Copilot.Policy.Value.Yes", value.ResourceKey);
+        Assert.Equal(["Device", "Server"], row.Sources.Order(StringComparer.Ordinal));
+        Assert.True(composed.Resolved.BypassPermissionsDisabled);
+        var appRestriction = CopilotPolicyInventory.AppRestrictions.Entries
+            .Single(entry => entry.Key == "permissions.disableBypassPermissionsMode");
+        Assert.Equal("Copilot.Policy.Value.Yes", Assert.Single(appRestriction.Values).ResourceKey);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Final_Model_Error_From_Native_Runtime_Is_Classified_Without_Real_Inference(bool structured)
