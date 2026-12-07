@@ -17,7 +17,7 @@
   <data name="Copilot.Policy.Failed" xml:space="preserve"><value>Could not check Copilot policy. Check your connection and sign-in, then retry. Account and raw policy details are not displayed.</value></data>
   <data name="Copilot.Policy.TimedOut" xml:space="preserve"><value>The policy check timed out. Check your connection and retry.</value></data>
   <data name="Copilot.Failure.InvalidRequest" xml:space="preserve"><value>The model rejected the request (HTTP 400). Check the model and request settings before generating again.</value></data>
-  <data name="Copilot.Failure.InputTooLarge" xml:space="preserve"><value>The model input was too large (HTTP 413). Reduce the number of selected commits or the input size before generating again.</value></data>
+  <data name="Copilot.Failure.InputTooLarge" xml:space="preserve"><value>The model input was too large. Reduce the number of selected commits or the input size before generating again.</value></data>
   <data name="Copilot.Failure.RateLimited" xml:space="preserve"><value>The model reached a rate limit (HTTP 429). Wait before generating again.</value></data>
   <data name="Copilot.Failure.RequestRejected" xml:space="preserve"><value>The model rejected the request (HTTP 4xx). Check sign-in, model access, and policy before generating again.</value></data>
   <data name="Copilot.Failure.ServerError" xml:space="preserve"><value>The model service failed (HTTP 5xx). Wait before generating again.</value></data>
