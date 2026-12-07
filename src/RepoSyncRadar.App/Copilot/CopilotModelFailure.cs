@@ -56,6 +56,7 @@ internal sealed class CopilotModelFailureCollector
                     {
                         "empty_turn" => CopilotModelFailureKind.EmptyTurn,
                         "static_context_blocked" => CopilotModelFailureKind.StaticContextBlocked,
+                        "request_too_large" => CopilotModelFailureKind.InputTooLarge,
                         _ => _latest,
                     }
                     : null;

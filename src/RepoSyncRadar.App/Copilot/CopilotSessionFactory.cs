@@ -231,10 +231,13 @@ public sealed partial class CopilotSessionFactory : ICopilotSessionFactory
         try
         {
             var models = await client.ListModelsAsync(cancellationToken).ConfigureAwait(false);
-            var availableModelIds = models
-                .Select(static model => model.Id)
-                .Where(static id => !string.IsNullOrWhiteSpace(id))
-                .ToList();
+            var availableModelIds = SelectFallbackCandidateIds(models);
+            if (models.Count > 0 && availableModelIds.Count == 0)
+            {
+                // The catalog answered but every model is policy-disabled or cannot call radar tools.
+                return null;
+            }
+
             return ResolveFallbackModel(configuredModel, availableModelIds);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -243,6 +246,24 @@ public sealed partial class CopilotSessionFactory : ICopilotSessionFactory
             LogModelCatalogUnavailable(_logger, ex, configuredModel, fallback ?? "<none>");
             return fallback;
         }
+    }
+
+    /// <summary>
+    /// Keeps catalog models that every radar session can use: not disabled by policy,
+    /// not reported as unable to call tools, and without service-reported issues.
+    /// Unreported capabilities stay eligible because older catalogs omit them.
+    /// </summary>
+    internal static List<string> SelectFallbackCandidateIds(IEnumerable<Model> models)
+    {
+        ArgumentNullException.ThrowIfNull(models);
+
+        return models
+            .Where(static model => !string.IsNullOrWhiteSpace(model.Id)
+                && model.Policy?.State != ModelPolicyState.Disabled
+                && model.Capabilities.Supports?.ToolCalls is not false
+                && model.Issues is not { Count: > 0 })
+            .Select(static model => model.Id)
+            .ToList();
     }
 
     private static string NormalizeModel(string? model)
