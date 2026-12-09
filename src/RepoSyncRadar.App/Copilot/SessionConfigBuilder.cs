@@ -67,6 +67,8 @@ internal static class SessionConfigBuilder
         config.Agents.IncludedBuiltInAgents = [];
         config.Agents.LocalDiscoveryOnly = true;
         config.Tools.Search = new ToolSearchConfig { Enabled = false };
+        // Omitted leaves run_program to runtime flags or experiments; radar tools must stay directly approved calls.
+        config.Tools.ProgrammaticToolCalling = new ProgrammaticToolCallingConfig { Enabled = false };
         config.Tools.ManageScheduleEnabled = false;
         config.Instructions.SkipCustomInstructions = true;
         config.Git.CoauthorEnabled = false;
