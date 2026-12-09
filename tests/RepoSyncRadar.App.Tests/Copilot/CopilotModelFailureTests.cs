@@ -53,6 +53,7 @@ public sealed class CopilotModelFailureTests
     [Theory]
     [InlineData("empty_turn", CopilotModelFailureKind.EmptyTurn)]
     [InlineData("static_context_blocked", CopilotModelFailureKind.StaticContextBlocked)]
+    [InlineData("request_too_large", CopilotModelFailureKind.InputTooLarge)]
     public void Query_Error_Code_Classifies_Without_A_Model_Result(string code, CopilotModelFailureKind kind)
     {
         var collector = new CopilotModelFailureCollector();
@@ -70,6 +71,7 @@ public sealed class CopilotModelFailureTests
     [Theory]
     [InlineData("empty_turn")]
     [InlineData("static_context_blocked")]
+    [InlineData("request_too_large")]
     public void Coded_NonQuery_And_Subagent_Errors_Do_Not_Classify_Root_Send(string code)
     {
         var collector = new CopilotModelFailureCollector();

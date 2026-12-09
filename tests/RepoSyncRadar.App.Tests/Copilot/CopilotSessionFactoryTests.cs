@@ -136,6 +136,26 @@ public sealed class CopilotSessionFactoryTests
     }
 
     [Fact]
+    public void SelectFallbackCandidateIds_Excludes_Disabled_ToolLess_And_Issue_Models()
+    {
+        Model[] models =
+        [
+            new() { Id = "usable-unreported" },
+            new() { Id = "usable-enabled", Policy = new ModelPolicy { State = ModelPolicyState.Enabled },
+                Capabilities = new ModelCapabilities { Supports = new ModelCapabilitiesSupports { ToolCalls = true } },
+                InfoMessages = [new ModelMessage { Code = "upcoming_change", Message = "Advisory only." }] },
+            new() { Id = "policy-disabled", Policy = new ModelPolicy { State = ModelPolicyState.Disabled } },
+            new() { Id = "no-tool-calls",
+                Capabilities = new ModelCapabilities { Supports = new ModelCapabilitiesSupports { ToolCalls = false } } },
+            new() { Id = "custom-with-issue",
+                Issues = [new ModelMessage { Code = "missing_tool_calls", Message = "Custom model lacks tool calling." }] },
+            new() { Id = " " },
+        ];
+
+        Assert.Equal(["usable-unreported", "usable-enabled"], CopilotSessionFactory.SelectFallbackCandidateIds(models));
+    }
+
+    [Fact]
     public void ResolveFallbackModel_When_No_Alternative_Remains_Returns_Null()
     {
         var fallback = CopilotSessionFactory.ResolveFallbackModel("gpt-5-mini", ["gpt-5-mini"]);

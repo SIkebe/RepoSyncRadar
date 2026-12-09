@@ -607,6 +607,7 @@ public sealed class DraftsPanelTests
             Assert.Contains(classified ? "入力が大きすぎます" : "Copilot の応答を文案として読み取れませんでした", status, StringComparison.Ordinal);
             Assert.DoesNotContain("non-JSON", status, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("private-JSON-error", status, StringComparison.Ordinal);
+            Assert.DoesNotContain("HTTP 413", status, StringComparison.Ordinal);
         });
     }
 

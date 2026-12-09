@@ -435,6 +435,39 @@ public sealed class CopilotPolicyDiagnosticsTests
     }
 
     [Theory]
+    [InlineData("{}", "Unreported", null)]
+    [InlineData("""{"sandbox":{"permissions":{}}}""", "None", "sandbox.permissions")]
+    [InlineData("""{"sandbox":{"permissions":{"disableBypassPermissionsMode":true}}}""", "Yes", "sandbox.permissions.disableBypassPermissionsMode")]
+    [InlineData("""{"sandbox":{"permissions":{"disableBypassPermissionsMode":false}}}""", "No", "sandbox.permissions.disableBypassPermissionsMode")]
+    public void Inventory_Distinguishes_Sandbox_Permission_Override_States(
+        string settings, string state, string? label)
+    {
+        var result = JsonSerializer.Deserialize<ManagedSettingsResolveResult>(
+            $$$"""{"resolved":{"settings":{{{settings}}}}}""")!;
+        var value = Assert.Single(CopilotPolicyDiagnostics.FromResult(result).Groups
+            .SelectMany(group => group.Entries).Single(row => row.Key == "sandbox").Values);
+
+        Assert.Equal($"Copilot.Policy.Value.{state}", value.ResourceKey);
+        Assert.Equal(label is null ? null : $"Copilot.Policy.Item.{label}", value.LabelKey);
+    }
+
+    [Fact]
+    public void Inventory_Hides_Unknown_Sandbox_Permission_Settings()
+    {
+        var result = JsonSerializer.Deserialize<ManagedSettingsResolveResult>("""
+            {"resolved":{"settings":{"sandbox":{"permissions":{"disableBypassPermissionsMode":false,"futureSecret":"private"}}}}}
+            """)!;
+        var snapshot = CopilotPolicyDiagnostics.FromResult(result);
+        var values = snapshot.Groups.SelectMany(group => group.Entries)
+            .Single(row => row.Key == "sandbox").Values;
+
+        Assert.Contains(values, value => value.LabelKey == "Copilot.Policy.Item.sandbox.permissions.disableBypassPermissionsMode"
+            && value.ResourceKey == "Copilot.Policy.Value.No");
+        Assert.Contains(values, value => value.ResourceKey == "Copilot.Policy.Value.Hidden");
+        Assert.DoesNotContain("private", JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("{}", "Unreported")]
     [InlineData("""{"strictKnownMarketplaces":[]}""", "EmptyAllow")]
     [InlineData("""{"strictKnownMarketplaces":[{"source":"github","repo":"private/repo"}]}""", "Hidden")]

@@ -43,6 +43,7 @@ internal static class CopilotPolicyInventory
     {
         "sandbox.enabled", "sandbox.failIfUnavailable", "sandbox.allowBypass", "sandbox.addCurrentWorkingDirectory",
         "sandbox.sandboxMcpServers", "sandbox.sandboxLspServers", "sandbox.auth", "sandbox.auth.git", "sandbox.auth.gh",
+        "sandbox.permissions", "sandbox.permissions.disableBypassPermissionsMode",
         "sandbox.allowDevToolAccess", "sandbox.learningMode", "sandbox.userPolicy",
         "vscode.temporaryDefaultToLocalHarness",
         "remoteControl.mode", "remoteControl.githubDotComOrganizations", "remoteControl.githubEnterpriseCloudDomains",
@@ -469,8 +470,13 @@ internal static class CopilotPolicyInventory
     }
 
     private static string[] SourcesFor(ManagedSettingsResolveResult result, string key)
-        => result.Layers.Where(layer => Find(layer.Settings, key) is not null)
+    {
+        var sandboxOverride = key == "sandbox"
+            && Find(result.Resolved.Settings, "sandbox.permissions.disableBypassPermissionsMode") is not null;
+        return result.Layers.Where(layer => Find(layer.Settings, key) is not null
+                || sandboxOverride && Find(layer.Settings, "permissions.disableBypassPermissionsMode") is not null)
             .Select(layer => Source(layer.Source)).Distinct(StringComparer.Ordinal).Take(_maxItems).ToArray();
+    }
 
     private static string Source(string? source)
         => source switch

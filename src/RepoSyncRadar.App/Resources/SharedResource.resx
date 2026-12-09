@@ -17,7 +17,7 @@
   <data name="Copilot.Policy.Failed" xml:space="preserve"><value>Copilot のポリシーを確認できませんでした。通信とサインイン状態を確認して再試行してください。アカウントやポリシーの生データは表示しません。</value></data>
   <data name="Copilot.Policy.TimedOut" xml:space="preserve"><value>ポリシー確認がタイムアウトしました。通信を確認して再試行してください。</value></data>
   <data name="Copilot.Failure.InvalidRequest" xml:space="preserve"><value>モデルがリクエストを拒否しました（HTTP 400）。モデルとリクエスト設定を確認してから再生成してください。</value></data>
-  <data name="Copilot.Failure.InputTooLarge" xml:space="preserve"><value>モデルへの入力が大きすぎます（HTTP 413）。選択コミット数や入力サイズを減らしてから再生成してください。</value></data>
+  <data name="Copilot.Failure.InputTooLarge" xml:space="preserve"><value>モデルへの入力が大きすぎます。選択コミット数や入力サイズを減らしてから再生成してください。</value></data>
   <data name="Copilot.Failure.RateLimited" xml:space="preserve"><value>モデルのレート制限に達しました（HTTP 429）。時間を置いてから再生成してください。</value></data>
   <data name="Copilot.Failure.RequestRejected" xml:space="preserve"><value>モデルがリクエストを拒否しました（HTTP 4xx）。サインイン、モデルの利用権限、ポリシーを確認してから再生成してください。</value></data>
   <data name="Copilot.Failure.ServerError" xml:space="preserve"><value>モデルのサービス側で障害が発生しました（HTTP 5xx）。時間を置いてから再生成してください。</value></data>
@@ -555,6 +555,8 @@
   <data name="Copilot.Policy.Item.sandbox.auth" xml:space="preserve"><value>認証の引き継ぎ</value></data>
   <data name="Copilot.Policy.Item.sandbox.auth.git" xml:space="preserve"><value>Git 認証</value></data>
   <data name="Copilot.Policy.Item.sandbox.auth.gh" xml:space="preserve"><value>GitHub CLI 認証</value></data>
+  <data name="Copilot.Policy.Item.sandbox.permissions" xml:space="preserve"><value>隔離実行時の権限上書き</value></data>
+  <data name="Copilot.Policy.Item.sandbox.permissions.disableBypassPermissionsMode" xml:space="preserve"><value>隔離実行時の権限迂回禁止の上書き（合成値）</value></data>
   <data name="Copilot.Policy.Item.sandbox.allowDevToolAccess" xml:space="preserve"><value>開発ツールへのアクセス</value></data>
   <data name="Copilot.Policy.Item.sandbox.learningMode" xml:space="preserve"><value>学習モード</value></data>
   <data name="Copilot.Policy.Item.sandbox.userPolicy" xml:space="preserve"><value>ファイル・ネットワーク等のルール</value></data>
