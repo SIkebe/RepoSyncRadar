@@ -121,7 +121,7 @@ Fusion 管理設定 (`fusionTier`: `standard` / `high` / `max` / `unmanaged`) �
 
 旧 `requireBase64ImageAttachments` はランタイムの管理ポリシースキーマから削除されたため、対応する設定として表示しません。旧設定が診断結果に残っていた場合も、未知の設定として件数だけを表示し、適用済みとは扱いません。
 
-組織のサポート案内 (`communication.support.url`) と Copilot 推論エンドポイント (`copilotInferenceUrl`) も一覧の対象です。URL 自体は伏せ、未報告・空・値ありを区別します。サポート案内は権限制限ではなく情報提供であり、アプリが URL を取得・表示・自動で開くことはありません。
+組織のサポート案内 (`communication.support.url`)、Copilot 推論エンドポイント (`copilotInferenceUrl`)、その認証ヘルパー (`copilotInferenceAuthProvider`) も一覧の対象です。URL やヘルパーのパス・引数・更新間隔は伏せ、未報告・空・値ありを区別します。サポート案内は権限制限ではなく情報提供であり、アプリが URL を取得・表示・自動で開くことはありません。
 
 プラグインの管理割り当て (`pluginAssignments`) は、未報告・空・割り当て件数を区別し、プラグインの識別子や割り当て理由は表示しません。割り当ては管理側のソフトな既定値であり、ユーザーの明示的な選択や `enabledPlugins` による強制設定を上書きしません。件数は診断スナップショットの報告内容であり、実セッションでプラグインが有効になっていることを示すものではありません。
 

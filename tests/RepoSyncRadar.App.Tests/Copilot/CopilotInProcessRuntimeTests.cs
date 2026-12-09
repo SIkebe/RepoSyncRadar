@@ -45,7 +45,7 @@ public sealed class CopilotInProcessRuntimeTests
         var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("pong: in-process", response.Message);
-        Assert.Equal("1.0.124-1", status.Version);
+        Assert.Equal("1.0.124-2", status.Version);
     }
 
 #pragma warning disable MCPSDK001 // Exercise experimental public APIs against the bundled native runtime.
@@ -516,7 +516,7 @@ public sealed class CopilotInProcessRuntimeTests
         await client.StartAsync(ct);
         var schema = await client.Rpc.ManagedSettings.SchemaAsync(ct);
         var server = await client.Rpc.ManagedSettings.ValidateAsync(
-            """{"model":"auto","autoTier":{"overridable":"intelligence"},"permissions":{"allow":["read","write"],"deny":["shell"]},"sandbox":{"enabled":true},"vscode":{"temporaryDefaultToLocalHarness":false},"communication":{"support":{"url":"https://support.example.invalid/private"}},"copilotInferenceUrl":"https://inference.example.invalid/private","pluginAssignments":{"test-plugin@test-marketplace":{"state":"defaultEnabled","reason":"private-assignment-explanation"}}}""",
+            """{"model":"auto","autoTier":{"overridable":"intelligence"},"permissions":{"allow":["read","write"],"deny":["shell"]},"sandbox":{"enabled":true},"vscode":{"temporaryDefaultToLocalHarness":false},"communication":{"support":{"url":"https://support.example.invalid/private"}},"copilotInferenceUrl":"https://inference.example.invalid/private","copilotInferenceAuthProvider":{"path":"C:\\private\\inference-token-helper.exe","args":["--private-helper-arg"]},"pluginAssignments":{"test-plugin@test-marketplace":{"state":"defaultEnabled","reason":"private-assignment-explanation"}}}""",
             layer: "server", cancellationToken: ct);
         var device = await client.Rpc.ManagedSettings.ValidateAsync(
             """{"permissions":{"allow":["read"]},"enabledPlugins":{"github":false}}""",
@@ -552,6 +552,12 @@ public sealed class CopilotInProcessRuntimeTests
         Assert.Equal("https://inference.example.invalid/private",
             composed.Resolved.Settings?.GetProperty("copilotInferenceUrl").GetString());
         Assert.Equal("Copilot.Policy.Value.Hidden", Assert.Single(rows["copilotInferenceUrl"].Values).ResourceKey);
+        Assert.Equal("Copilot.Policy.Value.Hidden", Assert.Single(rows["copilotInferenceAuthProvider"].Values).ResourceKey);
+        Assert.Equal(["Server"], rows["copilotInferenceAuthProvider"].Sources);
+        Assert.DoesNotContain("inference-token-helper", System.Text.Json.JsonSerializer.Serialize(snapshot),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("private-helper-arg", System.Text.Json.JsonSerializer.Serialize(snapshot),
+            StringComparison.Ordinal);
         Assert.DoesNotContain("support.example.invalid", System.Text.Json.JsonSerializer.Serialize(snapshot),
             StringComparison.Ordinal);
         Assert.DoesNotContain("inference.example.invalid", System.Text.Json.JsonSerializer.Serialize(snapshot),

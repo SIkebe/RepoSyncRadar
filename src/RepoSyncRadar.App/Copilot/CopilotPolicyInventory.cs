@@ -34,7 +34,7 @@ internal static class CopilotPolicyInventory
             "allowManagedMcpServersOnly", "allowManagedHooksOnly", "features", "enabledPlugins", "pluginAssignments",
             "extraKnownMarketplaces", "strictKnownMarketplaces"],
         ["remoteControl", "forceLoginOrgs", "forceRemoteSettingsRefresh", "policyHelper", "policyHelperFailureMode", "telemetry",
-            "communication", "copilotInferenceUrl"],
+            "communication", "copilotInferenceUrl", "copilotInferenceAuthProvider"],
     ];
     private static readonly string[] _groupNames = ["Model", "Permissions", "Runtime", "Customization", "RemoteTelemetry"];
     private static readonly HashSet<string> _rootKeys = _groupKeys.SelectMany(k => k)
@@ -325,7 +325,7 @@ internal static class CopilotPolicyInventory
         if (key is "sandbox.userPolicy" or "telemetry.headers" or "telemetry.resourceAttributes"
             or "telemetry.endpoint" or "telemetry.serviceName" or "policyHelper.path" or "policyHelper.args"
             or "forceLoginOrgs" or "remoteControl.githubDotComOrganizations" or "remoteControl.githubEnterpriseCloudDomains"
-            or "communication.support.url" or "copilotInferenceUrl")
+            or "communication.support.url" or "copilotInferenceUrl" or "copilotInferenceAuthProvider")
         {
             var empty = element.ValueKind == JsonValueKind.Array && element.GetArrayLength() == 0
                 || element.ValueKind == JsonValueKind.Object && !element.EnumerateObject().Any()

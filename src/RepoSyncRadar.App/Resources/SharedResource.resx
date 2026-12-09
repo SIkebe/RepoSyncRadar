@@ -589,6 +589,7 @@
   <data name="Copilot.Policy.Item.policyHelperFailureMode" xml:space="preserve"><value>ヘルパー失敗時の扱い</value></data>
   <data name="Copilot.Policy.Item.communication" xml:space="preserve"><value>組織のサポート情報</value></data>
   <data name="Copilot.Policy.Item.copilotInferenceUrl" xml:space="preserve"><value>Copilot 推論エンドポイント</value></data>
+  <data name="Copilot.Policy.Item.copilotInferenceAuthProvider" xml:space="preserve"><value>Copilot 推論認証ヘルパー</value></data>
   <data name="Copilot.Policy.Item.communication.support" xml:space="preserve"><value>サポート</value></data>
   <data name="Copilot.Policy.Item.communication.support.url" xml:space="preserve"><value>サポート URL（案内情報のみ）</value></data>
   <data name="Copilot.Policy.Item.telemetry" xml:space="preserve"><value>テレメトリ設定</value></data>
