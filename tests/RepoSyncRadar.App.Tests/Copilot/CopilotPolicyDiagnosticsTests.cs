@@ -131,6 +131,26 @@ public sealed class CopilotPolicyDiagnosticsTests
         Assert.DoesNotContain("secret", JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("{}", "Unreported")]
+    [InlineData("""{"copilotInferenceAuthProvider":{}}""", "None")]
+    [InlineData("""{"copilotInferenceAuthProvider":{"path":"C:\\private\\token-helper.exe","args":["--secret"],"refreshIntervalMs":60000}}""", "Hidden")]
+    public void Inventory_Redacts_The_Runtime_Inference_Auth_Helper(string settings, string state)
+    {
+        var result = JsonSerializer.Deserialize<ManagedSettingsResolveResult>(
+            $$$"""{"resolved":{"settings":{{{settings}}}}}""")!;
+        var snapshot = CopilotPolicyDiagnostics.FromResult(result);
+        var row = snapshot.Groups.SelectMany(group => group.Entries)
+            .Single(entry => entry.Key == "copilotInferenceAuthProvider");
+        var value = Assert.Single(row.Values);
+
+        Assert.Equal("Copilot.Policy.Value." + state, value.ResourceKey);
+        Assert.Null(value.Text);
+        Assert.DoesNotContain("private", JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
+        Assert.DoesNotContain("60000", JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Inventory_Preserves_Communication_Provenance_Without_Exposing_Requested_Urls()
     {
