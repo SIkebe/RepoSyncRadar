@@ -6,8 +6,8 @@ targets:
 - copilot
 dependencies:
   apm:
-  - GoogleChrome/modern-web-guidance/skills/modern-web-guidance#4dd968349e54ca45a05dd5c818fb035c9054b022
-  - github/awesome-copilot/skills/lsp-setup#dc0083dbe22133bfa7ce3500dee85e187e0cd47a
+  - GoogleChrome/modern-web-guidance/skills/modern-web-guidance#583b65a74d801452949eee62242c1e432b804b1e
+  - github/awesome-copilot/skills/lsp-setup#8d5f0a6ce22af2bf95525d1a547fc59793f5cf9e
   mcp: []
 includes: auto
 scripts: {}
