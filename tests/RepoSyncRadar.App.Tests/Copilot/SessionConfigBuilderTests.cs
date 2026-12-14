@@ -149,6 +149,8 @@ public class SessionConfigBuilderTests
         Assert.False(config.ExtensionSources.Project);
         Assert.False(config.ExtensionSources.Plugins);
         Assert.False(config.ExtensionSources.Session);
+        Assert.True(config.Extensions?.RequireRepositoryTrust);
+        Assert.Null(config.Extensions?.Enabled);
         Assert.False(config.Hooks.EnableRepositoryHooks);
         Assert.False(config.Hooks.EnableHostHooks);
         var clone = config.Clone();
@@ -157,6 +159,7 @@ public class SessionConfigBuilderTests
         Assert.False(clone.ExtensionSources.Project);
         Assert.False(clone.ExtensionSources.Plugins);
         Assert.False(clone.ExtensionSources.Session);
+        Assert.True(clone.Extensions?.RequireRepositoryTrust);
         Assert.False(clone.Hooks.EnableRepositoryHooks);
         Assert.False(clone.Hooks.EnableHostHooks);
     }

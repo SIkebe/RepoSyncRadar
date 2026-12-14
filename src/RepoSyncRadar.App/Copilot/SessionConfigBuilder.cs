@@ -64,6 +64,8 @@ internal static class SessionConfigBuilder
             Plugins = false,
             Session = false,
         };
+        // Keeps repository-configured extensions behind folder trust if a source is ever re-enabled.
+        config.Extensions = new SessionExtensionOptions { RequireRepositoryTrust = true };
         config.Agents.IncludedBuiltInAgents = [];
         config.Agents.LocalDiscoveryOnly = true;
         config.Tools.Search = new ToolSearchConfig { Enabled = false };
