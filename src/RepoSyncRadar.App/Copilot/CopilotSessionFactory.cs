@@ -136,6 +136,7 @@ public sealed partial class CopilotSessionFactory : ICopilotSessionFactory
         try
         {
             ValidatePermissionMode(session.PermissionModeResult);
+            await ConfigureManualShellPermissionsAsync(session, cancellationToken).ConfigureAwait(false);
             var permissions = await session.Rpc.Permissions.GetAllowAllAsync(cancellationToken).ConfigureAwait(false);
             ValidateNoBlanketToolApproval(permissions.ApproveAllTools);
         }
@@ -150,6 +151,18 @@ public sealed partial class CopilotSessionFactory : ICopilotSessionFactory
     }
 
 #pragma warning disable MCPSDK001 // Validate the public experimental startup permission contract.
+    internal static async Task ConfigureManualShellPermissionsAsync(
+        CopilotSession session, CancellationToken cancellationToken)
+    {
+        var result = await session.Rpc.Permissions.ConfigureAsync(
+            approveReadOnlyShellPermissionRequests: false,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!result.Success)
+        {
+            throw new InvalidOperationException("Copilot did not confirm that read-only shell delegation is disabled.");
+        }
+    }
+
     internal static void ValidatePermissionMode(PermissionsSetModeResult? result)
     {
         if (result is not { Success: true } || result.Mode != PermissionMode.Manual)

@@ -45,10 +45,56 @@ public sealed class CopilotInProcessRuntimeTests
         var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("pong: in-process", response.Message);
-        Assert.Equal("1.0.126", status.Version);
+        Assert.Equal("1.0.127-0", status.Version);
     }
 
 #pragma warning disable MCPSDK001 // Exercise experimental public APIs against the bundled native runtime.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Manual_Shell_Delegation_Is_Independent_Of_Read_Approval(bool disableShellDelegation)
+    {
+        var options = CopilotSessionFactory.BuildClientOptions(
+            new CopilotOptions(), NullLogger.Instance, "offline-shell-test", "0.1.30");
+        options.Models.RequestHandler = new ToolCallingModelRequestHandler(
+            "powershell", """{"command":"Get-Date","description":"Read the current date"}""");
+        options.GitHub.Token = null;
+        await using var client = new CopilotClient(options);
+        var requests = new ConcurrentQueue<PermissionRequest>();
+        var config = SessionConfigBuilder.Build(
+            SessionPurpose.Adoption, Options.Create(new CopilotOptions()),
+            (request, _) =>
+            {
+                requests.Enqueue(request);
+                return Task.FromResult(PermissionDecision.Reject("Offline fixture denies shell requests."));
+            });
+        ConfigureOfflineProvider(config);
+        // Isolate the new delegation control; production also denies shell through managed policy.
+        config.Policy.ManagedSettings = null;
+        config.Tools.AvailableTools = new ToolSet { "builtin:powershell" };
+        var ct = TestContext.Current.CancellationToken;
+        await using var session = await client.CreateSessionAsync(config, ct);
+        var configured = await session.Rpc.Permissions.ConfigureAsync(
+            approveAllReadPermissionRequests: true, cancellationToken: ct);
+        Assert.True(configured.Success);
+        if (disableShellDelegation)
+        {
+            await CopilotSessionFactory.ConfigureManualShellPermissionsAsync(session, ct);
+        }
+
+        var response = await session.SendAndWaitAsync("Read the current date.", TimeSpan.FromSeconds(60), ct);
+
+        Assert.Equal("done", response?.Data.Content);
+        if (disableShellDelegation)
+        {
+            Assert.Contains(requests, request => request is PermissionRequestShell);
+        }
+        else
+        {
+            Assert.DoesNotContain(requests, request => request is PermissionRequestShell);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -856,10 +902,11 @@ public sealed class CopilotInProcessRuntimeTests
         }
     }
 
-    private sealed class ToolCallingModelRequestHandler : CopilotRequestHandler
+    private sealed class ToolCallingModelRequestHandler(
+        string toolName = "radar_test", string arguments = "{}") : CopilotRequestHandler
     {
-        private const string _toolResponse =
-            """data: {"id":"chatcmpl-tool","object":"chat.completion.chunk","created":1,"model":"gpt-5.5","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call-1","type":"function","function":{"name":"radar_test","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}"""
+        private readonly string _toolResponse =
+            $$$"""data: {"id":"chatcmpl-tool","object":"chat.completion.chunk","created":1,"model":"gpt-5.5","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call-1","type":"function","function":{"name":{{{System.Text.Json.JsonSerializer.Serialize(toolName)}}},"arguments":{{{System.Text.Json.JsonSerializer.Serialize(arguments)}}}}}]},"finish_reason":"tool_calls"}]}"""
             + "\n\ndata: [DONE]\n\n";
         private const string _finalResponse =
             """data: {"id":"chatcmpl-final","object":"chat.completion.chunk","created":1,"model":"gpt-5.5","choices":[{"index":0,"delta":{"role":"assistant","content":"done"},"finish_reason":null}]}"""
