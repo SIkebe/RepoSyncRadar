@@ -12,6 +12,36 @@ namespace RepoSyncRadar.App.Tests.Copilot;
 
 public class SessionConfigBuilderTests
 {
+    [Theory]
+    [InlineData(SessionPurpose.Triage)]
+    [InlineData(SessionPurpose.Adoption)]
+    [InlineData(SessionPurpose.Maintenance)]
+    public async Task Build_Cancels_Mcp_Refresh_Without_Waiting_For_Tool_Permission(SessionPurpose purpose)
+    {
+        var permissionCalls = 0;
+        var config = SessionConfigBuilder.Build(
+            purpose, Options.Create(new CopilotOptions()),
+            (_, _) =>
+            {
+                permissionCalls++;
+                return Task.FromResult(PermissionDecision.Reject("No MCP consent flow."));
+            });
+        Assert.NotNull(config.Mcp.OnAuthRequest);
+
+        var pending = config.Mcp.OnAuthRequest(new McpAuthContext
+        {
+            Reason = McpOauthRequestReason.Refresh,
+            RuntimeRefreshSupported = true,
+        });
+
+        Assert.True(pending.IsCompletedSuccessfully);
+        var result = await pending;
+        Assert.NotNull(result);
+        Assert.True(result.Cancelled);
+        Assert.Null(result.Token);
+        Assert.Equal(0, permissionCalls);
+    }
+
     [Fact]
     public async Task Build_For_Triage_Produces_Append_Mode_Streaming_With_Configured_Model()
     {

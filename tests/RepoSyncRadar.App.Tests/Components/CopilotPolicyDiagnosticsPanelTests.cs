@@ -33,6 +33,8 @@ public sealed class CopilotPolicyDiagnosticsPanelTests
                 Assert.NotEmpty(table.QuerySelectorAll("tbody th[scope='row']"));
             });
             Assert.Contains("intelligence", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("管理モデルの起動時優先設定", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("soft", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("調整前の要求値", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("交差適用", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("ポリシー未確定による隔離", cut.Markup, StringComparison.Ordinal);
@@ -72,12 +74,12 @@ public sealed class CopilotPolicyDiagnosticsPanelTests
                 "deviceManaged":true,"serverManaged":true,"failClosed":false,"bypassPermissionsDisabled":true,
                 "permissionsAllowIntersected":true,"sandboxEnabledByUndeterminedPolicy":false,
                 "clientManaged":false,"policyHelperManaged":false,"source":"mixed",
-                "managedKeys":["model","autoTier","effortLevel","permissions","sandbox","allowedMcpServers","deniedMcpServers","allowedExtensionSources",
+                "managedKeys":["model","modelDefaultMode","autoTier","effortLevel","permissions","sandbox","allowedMcpServers","deniedMcpServers","allowedExtensionSources",
                     "strictPluginOnlyCustomization","allowManagedMcpServersOnly","allowManagedHooksOnly","features","enabledPlugins","pluginAssignments",
                     "extraKnownMarketplaces","strictKnownMarketplaces","remoteControl","forceLoginOrgs","forceRemoteSettingsRefresh",
                     "policyHelper","policyHelperFailureMode","telemetry"],
                 "settings":{
-                  "model":"gpt-5.5","autoTier":"intelligence","effortLevel":"high",
+                  "model":"gpt-5.5","modelDefaultMode":"soft","autoTier":"intelligence","effortLevel":"high",
                   "permissions":{"deny":["shell","read:/private/file"],"ask":["write"],"disableBypassPermissionsMode":"disable"},
                   "sandbox":{"enabled":true,"allowBypass":false,"permissions":{"disableBypassPermissionsMode":false},
                       "auth":{"git":true,"gh":false},"userPolicy":{"filesystem":{"private":"private"}}},
@@ -96,8 +98,9 @@ public sealed class CopilotPolicyDiagnosticsPanelTests
                       "capture":{"identity":false,"prompts":false,"responses":false,"toolArguments":false,"toolOutput":false,"policyDetail":false}}
                 }
               },
-              "values":{"model":"gpt-5.5","autoTier":"intelligence","effortLevel":"high"},
-              "meta":{"model":{"overridable":true,"source":"server"},"autoTier":{"overridable":false,"source":"device"},
+              "values":{"model":"gpt-5.5","modelDefaultMode":"soft","autoTier":"intelligence","effortLevel":"high"},
+              "meta":{"model":{"overridable":true,"source":"server"},
+                      "modelDefaultMode":{"overridable":false,"source":"server"},"autoTier":{"overridable":false,"source":"device"},
                       "effortLevel":{"overridable":false,"source":"server","requested":"max"}},
               "layers":[
                   {"source":"server","settings":{"permissions":{"allow":["read","write"]},

@@ -26,7 +26,7 @@ internal static class CopilotPolicyInventory
     private const string _itemPrefix = "Copilot.Policy.Item.";
     private static readonly string[][] _groupKeys =
     [
-        ["model", "autoTier", "fusionTier", "effortLevel", "contextTier"],
+        ["model", "modelDefaultMode", "autoTier", "fusionTier", "effortLevel", "contextTier"],
         ["permissions.allow", "permissions.ask", "permissions.deny", "permissions.disableBypassPermissionsMode",
             "permissions.disableAssistedPermissionsMode"],
         ["sandbox", "vscode"],
@@ -102,6 +102,7 @@ internal static class CopilotPolicyInventory
                 var meta = key switch
                 {
                     "model" => result.Meta?.Model,
+                    "modelDefaultMode" => result.Meta?.ModelDefaultMode,
                     "autoTier" => result.Meta?.AutoTier,
                     "fusionTier" => result.Meta?.FusionTier,
                     "effortLevel" => result.Meta?.EffortLevel,
@@ -113,6 +114,7 @@ internal static class CopilotPolicyInventory
                 var effective = key switch
                 {
                     "model" => result.Values?.Model,
+                    "modelDefaultMode" => result.Values?.ModelDefaultMode?.Value,
                     "autoTier" => result.Values?.AutoTier?.Value,
                     "fusionTier" => result.Values?.FusionTier?.Value,
                     "effortLevel" => result.Values?.EffortLevel,
@@ -247,6 +249,13 @@ internal static class CopilotPolicyInventory
             return;
         }
         var element = value.Value;
+        if (key == "modelDefaultMode")
+        {
+            var mode = element.ValueKind == JsonValueKind.String ? element.GetString() : null;
+            AppendValue(output, mode is "enforced" or "soft" or "last-used"
+                ? new(Text: mode, LabelKey: label) : State("Hidden", label));
+            return;
+        }
         if (key == "allowedExtensionSources")
         {
             if (element.ValueKind != JsonValueKind.Array)
