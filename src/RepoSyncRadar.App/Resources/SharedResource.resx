@@ -534,6 +534,7 @@
   <data name="Copilot.Policy.Diagnostic.Validation" xml:space="preserve"><value>診断文に検証に関する記述があります。詳細は非表示です。</value></data>
   <data name="Copilot.Policy.Diagnostic.Hidden" xml:space="preserve"><value>ランタイムから診断が返されました。機密情報を避けるため詳細は非表示です。</value></data>
   <data name="Copilot.Policy.Item.model" xml:space="preserve"><value>既定モデル</value></data>
+  <data name="Copilot.Policy.Item.modelDefaultMode" xml:space="preserve"><value>管理モデルの起動時優先設定</value></data>
   <data name="Copilot.Policy.Item.autoTier" xml:space="preserve"><value>Auto ルーティング</value></data>
   <data name="Copilot.Policy.Item.fusionTier" xml:space="preserve"><value>Fusion 管理設定（実行対応とは独立）</value></data>
   <data name="Copilot.Policy.Item.effortLevel" xml:space="preserve"><value>推論 effort</value></data>

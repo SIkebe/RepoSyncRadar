@@ -45,10 +45,42 @@ public sealed class CopilotInProcessRuntimeTests
         var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("pong: in-process", response.Message);
-        Assert.Equal("1.0.127", status.Version);
+        Assert.Equal("1.0.128-0", status.Version);
     }
 
 #pragma warning disable MCPSDK001 // Exercise experimental public APIs against the bundled native runtime.
+    [Theory]
+    [InlineData("enforced")]
+    [InlineData("soft")]
+    [InlineData("last-used")]
+    public async Task Managed_Model_Default_Mode_Composes_Without_Claiming_A_Session_Model_Lock(string mode)
+    {
+        await using var client = new CopilotClient(CopilotSessionFactory.BuildClientOptions(
+            new CopilotOptions(), NullLogger.Instance, "offline-policy-test", "0.1.30"));
+        var ct = TestContext.Current.CancellationToken;
+        await client.StartAsync(ct);
+        var validation = await client.Rpc.ManagedSettings.ValidateAsync(
+            $$$"""{"model":"gpt-5.5","modelDefaultMode":"{{{mode}}}"}""",
+            layer: "server", cancellationToken: ct);
+        Assert.True(validation.Valid, string.Join("; ", validation.Diagnostics.Select(d => $"{d.Path}: {d.Message}")));
+        Assert.Equal(mode, validation.Settings?.GetProperty("modelDefaultMode").GetString());
+        var composed = await client.Rpc.ManagedSettings.ComposeAsync(
+            [new() { Source = ManagedSettingsChannel.Server, Settings = validation.Settings }], ct);
+        var snapshot = CopilotPolicyDiagnostics.FromResult(new ManagedSettingsResolveResult
+        {
+            Resolved = composed.Resolved, Values = composed.Values, Meta = composed.Meta,
+            Layers = composed.Layers, Diagnostics = composed.Diagnostics,
+        });
+        var row = snapshot.Groups.SelectMany(group => group.Entries)
+            .Single(entry => entry.Key == "modelDefaultMode");
+
+        Assert.Equal(mode, composed.Values?.ModelDefaultMode?.Value);
+        Assert.Equal(mode, Assert.Single(row.Values).Text);
+        Assert.Equal(["Server"], row.Sources);
+        Assert.Equal(composed.Meta?.ModelDefaultMode?.Overridable, row.Overridable);
+        Assert.Equal(composed.Meta?.Model?.Overridable is false, snapshot.ModelLocked);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

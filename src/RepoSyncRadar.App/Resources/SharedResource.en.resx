@@ -534,6 +534,7 @@
   <data name="Copilot.Policy.Diagnostic.Validation" xml:space="preserve"><value>The diagnostic mentions validation. Details are hidden.</value></data>
   <data name="Copilot.Policy.Diagnostic.Hidden" xml:space="preserve"><value>The runtime reported a diagnostic. Details are hidden to avoid exposing sensitive data.</value></data>
   <data name="Copilot.Policy.Item.model" xml:space="preserve"><value>Default model</value></data>
+  <data name="Copilot.Policy.Item.modelDefaultMode" xml:space="preserve"><value>Managed startup model precedence</value></data>
   <data name="Copilot.Policy.Item.autoTier" xml:space="preserve"><value>Auto routing</value></data>
   <data name="Copilot.Policy.Item.fusionTier" xml:space="preserve"><value>Fusion policy preference (independent of execution support)</value></data>
   <data name="Copilot.Policy.Item.effortLevel" xml:space="preserve"><value>Reasoning effort</value></data>

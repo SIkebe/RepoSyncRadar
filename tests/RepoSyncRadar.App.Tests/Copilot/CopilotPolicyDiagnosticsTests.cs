@@ -16,6 +16,54 @@ namespace RepoSyncRadar.App.Tests.Copilot;
 public sealed class CopilotPolicyDiagnosticsTests
 {
     [Theory]
+    [InlineData("enforced")]
+    [InlineData("soft")]
+    [InlineData("last-used")]
+    public void Inventory_Uses_Effective_Model_Default_Mode_And_Its_Own_Provenance(string mode)
+    {
+        var result = JsonSerializer.Deserialize<ManagedSettingsResolveResult>(
+            $$$$"""
+            {"resolved":{"settings":{"model":"gpt-5.5","modelDefaultMode":"enforced"}},
+             "values":{"model":"gpt-5.5","modelDefaultMode":"{{{{mode}}}}"},
+             "meta":{"model":{"source":"device","overridable":true},
+                     "modelDefaultMode":{"source":"server","overridable":false,"requested":"private-mode"}}}
+            """)!;
+        var snapshot = CopilotPolicyDiagnostics.FromResult(result);
+        var row = snapshot.Groups.Single(group => group.Key == "Model").Entries
+            .Single(entry => entry.Key == "modelDefaultMode");
+
+        Assert.Equal(mode, row.Values[0].Text);
+        Assert.Equal(["Server"], row.Sources);
+        Assert.False(row.Overridable);
+        Assert.False(snapshot.ModelLocked);
+        Assert.Equal("Copilot.Policy.Value.Hidden", row.Values[1].ResourceKey);
+        Assert.Equal("Copilot.Policy.Value.Requested", row.Values[1].LabelKey);
+        Assert.DoesNotContain("private-mode", JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("{}", "Unreported", null)]
+    [InlineData("""{"modelDefaultMode":null}""", "Unreported", null)]
+    [InlineData("""{"modelDefaultMode":"soft"}""", null, "soft")]
+    [InlineData("""{"modelDefaultMode":"private-mode"}""", "Hidden", null)]
+    [InlineData("""{"modelDefaultMode":"high"}""", "Hidden", null)]
+    [InlineData("""{"modelDefaultMode":true}""", "Hidden", null)]
+    [InlineData("""{"modelDefaultMode":[]}""", "Hidden", null)]
+    public void Inventory_Distinguishes_Unreported_And_Invalid_Model_Default_Modes(
+        string settings, string? state, string? text)
+    {
+        var result = JsonSerializer.Deserialize<ManagedSettingsResolveResult>(
+            $$$"""{"resolved":{"settings":{{{settings}}}}}""")!;
+        var snapshot = CopilotPolicyDiagnostics.FromResult(result);
+        var value = Assert.Single(snapshot.Groups.SelectMany(group => group.Entries)
+            .Single(row => row.Key == "modelDefaultMode").Values);
+
+        Assert.Equal(text, value.Text);
+        Assert.Equal(state is null ? null : "Copilot.Policy.Value." + state, value.ResourceKey);
+        Assert.DoesNotContain("private-mode", JsonSerializer.Serialize(snapshot), StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("{}", "Unreported")]
     [InlineData("""{"allowedExtensionSources":null}""", "Unreported")]
     [InlineData("""{"allowedExtensionSources":[]}""", "EmptyExtensionSources")]
