@@ -45,7 +45,7 @@ public sealed class CopilotInProcessRuntimeTests
         var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("pong: in-process", response.Message);
-        Assert.Equal("1.0.128", status.Version);
+        Assert.Equal("1.0.129-0", status.Version);
     }
 
 #pragma warning disable MCPSDK001 // Exercise experimental public APIs against the bundled native runtime.
@@ -125,6 +125,45 @@ public sealed class CopilotInProcessRuntimeTests
         {
             Assert.DoesNotContain(requests, request => request is PermissionRequestShell);
         }
+    }
+
+    [Fact]
+    public async Task Manual_Scoring_Uses_The_Runtime_Host_Approval_Policy()
+    {
+        const string toolName = "radar_score_commit";
+        var options = CopilotSessionFactory.BuildClientOptions(
+            new CopilotOptions(), NullLogger.Instance, "offline-scoring-test", "0.1.30");
+        options.Models.RequestHandler = new ToolCallingModelRequestHandler(toolName);
+        options.GitHub.Token = null;
+        await using var client = new CopilotClient(options);
+        var approvals = new ConcurrentQueue<bool>();
+        var prompt = NSubstitute.Substitute.For<IPermissionPrompt>();
+        var policy = new RadarPermissionPolicy(
+            new UrlAllowList(Options.Create(new CopilotOptions())), prompt, NullLogger<RadarPermissionPolicy>.Instance);
+        var scoreCalls = 0;
+        var tool = AIFunctionFactory.Create(
+            () => Interlocked.Increment(ref scoreCalls),
+            new AIFunctionFactoryOptions { Name = toolName, Description = "Records a synthetic score." });
+        var config = SessionConfigBuilder.Build(
+            SessionPurpose.Triage, Options.Create(new CopilotOptions()),
+            (request, invocation) =>
+            {
+                approvals.Enqueue(invocation.HostAutoApprovalAllowed);
+                return policy.HandleAsync(request, invocation);
+            },
+            tools: [tool]);
+        ConfigureOfflineProvider(config);
+        var availableTools = new ToolSet();
+        availableTools.AddCustom(toolName);
+        config.Tools.AvailableTools = availableTools;
+        var ct = TestContext.Current.CancellationToken;
+        await using var session = await client.CreateSessionAsync(config, ct);
+
+        var response = await session.SendAndWaitAsync("Call the scoring tool.", TimeSpan.FromSeconds(60), ct);
+
+        Assert.Equal("done", response?.Data.Content);
+        Assert.Equal(1, Volatile.Read(ref scoreCalls));
+        Assert.True(Assert.Single(approvals));
     }
 
     [Theory]

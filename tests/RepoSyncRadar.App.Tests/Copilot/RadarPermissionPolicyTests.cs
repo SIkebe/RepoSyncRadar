@@ -42,17 +42,26 @@ public class RadarPermissionPolicyTests
         Assert.Equal(before is null ? null : "C:\\repo\\old.md", edit.Before?.Path);
         Assert.Equal(after is null ? null : "C:\\repo\\new.md", edit.After?.Path);
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(restored, Arg.Any<CancellationToken>()).Returns(approved);
+        prompt.ConfirmAsync(restored, Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(approved);
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(restored, _invocation);
 
         Assert.Equal(approved ? _approveOnceKind : _rejectKind, result.Kind);
         AssertDecisionContext(result, PermissionDecisionOutcome.PromptedUser, PermissionDecisionSource.HumanResponse);
-        await prompt.Received(1).ConfirmAsync(restored, Arg.Any<CancellationToken>());
+        await prompt.Received(1).ConfirmAsync(restored, Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
-    private static readonly PermissionInvocation _invocation = new() { SessionId = "session-1" };
+    private static readonly PermissionApprovalPolicy _hostApproval = new()
+    {
+        HostAutoApprovalAllowed = true,
+        CanAcceptAssistedApproval = false,
+    };
+    private static readonly PermissionInvocation _invocation = new()
+    {
+        SessionId = "session-1",
+        ApprovalPolicy = _hostApproval,
+    };
 
     [Theory]
     [InlineData(true, "request-a")]
@@ -64,7 +73,7 @@ public class RadarPermissionPolicyTests
     {
         var request = NewWrite("tool-call", "secret-file-name");
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(request, Arg.Any<CancellationToken>()).Returns(approved);
+        prompt.ConfirmAsync(request, Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(approved);
         var logger = new CapturingLogger();
         var policy = new RadarPermissionPolicy(
             new UrlAllowList(Options.Create(new CopilotOptions())), prompt, logger);
@@ -116,11 +125,12 @@ public class RadarPermissionPolicyTests
             ? NewCustomTool("managed-derived-tool", "radar_score_commit", managedApprovalRequired: true)
             : NewRead("managed-derived-read", "C:\\repo\\file.md", managedApprovalRequired: true);
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(request, Arg.Any<CancellationToken>()).Returns(approved);
+        prompt.ConfirmAsync(request, Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(approved);
         var invocation = new PermissionInvocation
         {
             SessionId = "session-managed-derived",
             ManagedSettingsEnabled = true,
+            ApprovalPolicy = _hostApproval,
             PromptRequest = new PermissionPromptRequestRead
             {
                 Path = "C:\\repo\\file.md",
@@ -137,12 +147,36 @@ public class RadarPermissionPolicyTests
 
         Assert.Equal(approved ? _approveOnceKind : _rejectKind, result.Kind);
         AssertDecisionContext(result, PermissionDecisionOutcome.PromptedUser, PermissionDecisionSource.HumanResponse);
-        await prompt.Received(1).ConfirmAsync(request, Arg.Any<CancellationToken>());
+        await prompt.Received(1).ConfirmAsync(request, Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     private static readonly string _approveOnceKind = PermissionDecision.ApproveOnce().Kind;
     private static readonly string _rejectKind = PermissionDecision.Reject("test").Kind;
     private static readonly string _userNotAvailableKind = PermissionDecision.UserNotAvailable().Kind;
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Url_Requires_One_Time_Human_Approval_Without_Host_Auto_Approval(bool? assistedApproval)
+    {
+        var request = NewUrl("tc-runtime-policy", "https://docs.github.com/en/copilot");
+        var prompt = Substitute.For<IPermissionPrompt>();
+        prompt.ConfirmAsync(request, false, Arg.Any<CancellationToken>()).Returns(true);
+        var invocation = new PermissionInvocation
+        {
+            SessionId = "session-runtime-policy",
+            ApprovalPolicy = assistedApproval is { } canAccept
+                ? new PermissionApprovalPolicy { HostAutoApprovalAllowed = false, CanAcceptAssistedApproval = canAccept }
+                : null,
+        };
+
+        var result = await CreatePolicy(prompt).HandleAsync(request, invocation);
+
+        Assert.Equal(_approveOnceKind, result.Kind);
+        AssertDecisionContext(result, PermissionDecisionOutcome.PromptedUser, PermissionDecisionSource.HumanResponse);
+        await prompt.Received(1).ConfirmAsync(request, false, Arg.Any<CancellationToken>());
+    }
 
     private static RadarPermissionPolicy CreatePolicy(IPermissionPrompt prompt)
     {
@@ -229,7 +263,7 @@ public class RadarPermissionPolicyTests
             result,
             PermissionDecisionOutcome.AutoApproved,
             PermissionDecisionSource.HostPolicy);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -241,14 +275,14 @@ public class RadarPermissionPolicyTests
         var result = await policy.HandleAsync(NewCustomTool("tc-triage-write", "radar_score_commit"), _invocation);
 
         Assert.Equal(_approveOnceKind, result.Kind);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Managed_ScoreCommit_Is_Prompted_Instead_Of_AutoApproved()
     {
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>()).Returns(true);
+        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(
@@ -256,21 +290,21 @@ public class RadarPermissionPolicyTests
             _invocation);
 
         Assert.Equal(_approveOnceKind, result.Kind);
-        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task SaveReview_Is_Prompted_Because_Final_Review_Decisions_Are_User_Owned()
     {
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>())
+        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(true));
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(NewCustomTool("tc-save-review", "radar_save_review"), _invocation);
 
         Assert.Equal(_approveOnceKind, result.Kind);
-        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -282,14 +316,14 @@ public class RadarPermissionPolicyTests
         var result = await policy.HandleAsync(NewRead("tc-2", "/some/file.md"), _invocation);
 
         Assert.Equal(_approveOnceKind, result.Kind);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Managed_Read_Is_Prompted_Instead_Of_AutoApproved()
     {
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>()).Returns(true);
+        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(
@@ -297,7 +331,7 @@ public class RadarPermissionPolicyTests
             _invocation);
 
         Assert.Equal(_approveOnceKind, result.Kind);
-        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -309,12 +343,13 @@ public class RadarPermissionPolicyTests
         {
             SessionId = "session-managed",
             ManagedSettingsEnabled = true,
+            ApprovalPolicy = _hostApproval,
         };
 
         var result = await policy.HandleAsync(NewRead("tc-managed-session", "/some/file.md"), invocation);
 
         Assert.Equal(_approveOnceKind, result.Kind);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -326,14 +361,14 @@ public class RadarPermissionPolicyTests
         var result = await policy.HandleAsync(NewUrl("tc-3", "https://docs.github.com/en/actions"), _invocation);
 
         Assert.Equal(_approveOnceKind, result.Kind);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Managed_AllowListedUrl_Is_Prompted_Instead_Of_AutoApproved()
     {
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>()).Returns(true);
+        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(
@@ -341,14 +376,14 @@ public class RadarPermissionPolicyTests
             _invocation);
 
         Assert.Equal(_approveOnceKind, result.Kind);
-        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Url_NotAllowListed_Is_Approved_If_User_Confirms()
     {
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>()).Returns(true);
+        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(NewUrl("tc-4", "https://example.com/foo"), _invocation);
@@ -358,14 +393,14 @@ public class RadarPermissionPolicyTests
             result,
             PermissionDecisionOutcome.PromptedUser,
             PermissionDecisionSource.HumanResponse);
-        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Url_NotAllowListed_Is_DeniedByUser_If_Refused()
     {
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>()).Returns(false);
+        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(false);
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(NewUrl("tc-5", "https://example.com/foo"), _invocation);
@@ -375,33 +410,33 @@ public class RadarPermissionPolicyTests
             result,
             PermissionDecisionOutcome.PromptedUser,
             PermissionDecisionSource.HumanResponse);
-        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Write_Approved_When_User_Confirms()
     {
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>()).Returns(true);
+        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(NewWrite("tc-6", "C:/repo/foo.md"), _invocation);
 
         Assert.Equal(_approveOnceKind, result.Kind);
-        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Write_DeniedByUser_When_User_Refuses()
     {
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>()).Returns(false);
+        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(false);
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(NewWrite("tc-7", "C:/repo/bar.md"), _invocation);
 
         Assert.Equal(_rejectKind, result.Kind);
-        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.Received(1).ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -417,7 +452,7 @@ public class RadarPermissionPolicyTests
             result,
             PermissionDecisionOutcome.AutopilotDenied,
             PermissionDecisionSource.HostPolicy);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -441,7 +476,7 @@ public class RadarPermissionPolicyTests
             result,
             PermissionDecisionOutcome.AutopilotDenied,
             PermissionDecisionSource.HostPolicy);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -455,7 +490,7 @@ public class RadarPermissionPolicyTests
             _invocation);
 
         Assert.Equal(_userNotAvailableKind, result.Kind);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -468,7 +503,7 @@ public class RadarPermissionPolicyTests
         var result = await policy.HandleAsync(NewMcp("tc-9"), _invocation);
 
         Assert.Equal(_userNotAvailableKind, result.Kind);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -482,7 +517,7 @@ public class RadarPermissionPolicyTests
             _invocation);
 
         Assert.Equal(_userNotAvailableKind, result.Kind);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -524,7 +559,7 @@ public class RadarPermissionPolicyTests
             result,
             PermissionDecisionOutcome.AutopilotDenied,
             PermissionDecisionSource.HostPolicy);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
         Assert.NotEmpty(logger.Entries);
         Assert.All(logger.Entries, entry =>
             Assert.DoesNotContain(privateValue, entry.Message, StringComparison.Ordinal));
@@ -567,7 +602,7 @@ public class RadarPermissionPolicyTests
 
         Assert.Equal(_userNotAvailableKind, result.Kind);
         AssertDecisionContext(result, PermissionDecisionOutcome.AutopilotDenied, PermissionDecisionSource.HostPolicy);
-        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>());
+        await prompt.DidNotReceive().ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     private static void AssertDecisionContext(
