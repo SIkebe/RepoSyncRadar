@@ -16,50 +16,50 @@ public static class ThirdPartyNotices
         Mit("Microsoft.Copilot.SDK", "2.0.17-preview.12", "Copyright (c) Microsoft Corporation. All rights reserved.", "https://github.com/github/copilot-sdk"),
         new(
             "Markdig",
-            "1.2.0",
+            "1.8.0",
             "BSD-2-Clause",
             "Copyright (c) Alexandre Mutel",
             "https://xoofx.github.io/markdig",
             "https://licenses.nuget.org/BSD-2-Clause",
             Bsd2ClauseLicense("Copyright (c) Alexandre Mutel")),
-        MicrosoftMit("Microsoft.AspNetCore.Components.Web", "11.0.0", "https://asp.net/"),
-        MicrosoftMit("Microsoft.AspNetCore.Components.WebView", "11.0.0", "https://github.com/dotnet/aspnetcore"),
-        MicrosoftMit("Microsoft.AspNetCore.Components.WebView.Wpf", "11.0.0", "https://github.com/dotnet/maui"),
-        MicrosoftMit("Microsoft.EntityFrameworkCore.Design", "11.0.0", "https://docs.microsoft.com/ef/core/"),
-        MicrosoftMit("Microsoft.EntityFrameworkCore.Sqlite", "11.0.0", "https://docs.microsoft.com/ef/core/"),
+        MicrosoftMit("Microsoft.AspNetCore.Components.Web", "11.0.1", "https://asp.net/"),
+        MicrosoftMit("Microsoft.AspNetCore.Components.WebView", "11.0.1", "https://github.com/dotnet/aspnetcore"),
+        MicrosoftMit("Microsoft.AspNetCore.Components.WebView.Wpf", "11.0.20", "https://github.com/dotnet/maui"),
+        MicrosoftMit("Microsoft.EntityFrameworkCore.Design", "11.0.1", "https://docs.microsoft.com/ef/core/"),
+        MicrosoftMit("Microsoft.EntityFrameworkCore.Sqlite", "11.0.1", "https://docs.microsoft.com/ef/core/"),
         MicrosoftMit("Microsoft.Extensions.AI", "10.6.0", "https://dot.net/"),
-        MicrosoftMit("Microsoft.Extensions.Configuration.Json", "11.0.0", "https://dot.net/"),
-        MicrosoftMit("Microsoft.Extensions.Hosting", "11.0.0", "https://dot.net/"),
+        MicrosoftMit("Microsoft.Extensions.Configuration.Json", "11.0.1", "https://dot.net/"),
+        MicrosoftMit("Microsoft.Extensions.Hosting", "11.0.1", "https://dot.net/"),
         MicrosoftMit("Microsoft.Extensions.Hosting.Abstractions", "11.0.0", "https://dot.net/"),
-        MicrosoftMit("Microsoft.Extensions.Http", "11.0.0", "https://dot.net/"),
-        MicrosoftMit("Microsoft.Extensions.Localization", "11.0.0", "https://dot.net/"),
-        MicrosoftMit("Microsoft.Extensions.Logging", "11.0.0", "https://dot.net/"),
-        MicrosoftMit("Microsoft.Extensions.Logging.Debug", "11.0.0", "https://dot.net/"),
+        MicrosoftMit("Microsoft.Extensions.Http", "11.0.1", "https://dot.net/"),
+        MicrosoftMit("Microsoft.Extensions.Localization", "11.0.1", "https://dot.net/"),
+        MicrosoftMit("Microsoft.Extensions.Logging", "11.0.1", "https://dot.net/"),
+        MicrosoftMit("Microsoft.Extensions.Logging.Debug", "11.0.1", "https://dot.net/"),
         MicrosoftMit("Microsoft.Extensions.Options", "11.0.0", "https://dot.net/"),
-        MicrosoftMit("Microsoft.Extensions.Options.ConfigurationExtensions", "11.0.0", "https://dot.net/"),
-        MicrosoftMit("Microsoft.Extensions.Options.DataAnnotations", "11.0.0", "https://dot.net/"),
+        MicrosoftMit("Microsoft.Extensions.Options.ConfigurationExtensions", "11.0.1", "https://dot.net/"),
+        MicrosoftMit("Microsoft.Extensions.Options.DataAnnotations", "11.0.1", "https://dot.net/"),
         new(
             "Microsoft.Web.WebView2",
-            "1.0.4258.31",
+            "1.0.4443.33",
             "Microsoft WebView2 SDK license",
             "Copyright (C) Microsoft Corporation. All rights reserved.",
             "https://aka.ms/webview",
-            "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4258.31",
+            "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4443.33",
             _webView2LicenseText),
-        Mit("MudBlazor", "9.4.0", "Copyright 2026 MudBlazor", "https://mudblazor.com/"),
+        Mit("MudBlazor", "9.17.0", "Copyright 2026 MudBlazor", "https://mudblazor.com/"),
         Mit("Octokit", "14.0.0", "Copyright GitHub 2017", "https://github.com/octokit/octokit.net"),
         new(
-            "Onigwrap",
-            "1.0.11",
+            "GregsEx",
+            "0.7.2",
             "MIT with bundled third-party notices",
-            "Copyright (c) 2024 Aikawa Yataro",
-            "https://github.com/aikawayataro/Onigwrap",
-            "https://github.com/aikawayataro/Onigwrap/blob/dd8a1cbbe3190c18033b96f2922b95c1761ae793/THIRD-PARTY-NOTICES.TXT",
-            _onigwrapLicenseText),
-        Mit("TextMateSharp", "2.0.4", "Copyright (c) 2021 Daniel Peñalba", "https://github.com/danipen/TextMateSharp"),
-        Mit("TextMateSharp.Grammars", "2.0.4", "Copyright (c) 2021 Daniel Peñalba", "https://github.com/danipen/TextMateSharp"),
-        Mit("Velopack", "1.1.1", "Copyright © Velopack Ltd. All rights reserved.", "https://github.com/velopack/velopack"),
-        Mit("YamlDotNet", "17.1.0", "Copyright (c) Antoine Aubry and contributors", "https://github.com/aaubry/YamlDotNet/wiki"),
+            "Copyright (c) 2026 Sébastien Ros",
+            "https://github.com/sebastienros/gregsex",
+            "https://github.com/sebastienros/gregsex/blob/4b9e60d840c4b966b61d68f7660dcf3bc719a419/THIRD-PARTY-NOTICES.txt",
+            MitLicense("Copyright (c) 2026 Sébastien Ros") + "\n\n" + _onigurumaLicenseText),
+        Mit("TextMateSharp", "3.0.2", "Copyright (c) 2021 Daniel Peñalba", "https://github.com/danipen/TextMateSharp"),
+        Mit("TextMateSharp.Grammars", "3.0.2", "Copyright (c) 2021 Daniel Peñalba", "https://github.com/danipen/TextMateSharp"),
+        Mit("Velopack", "1.2.161", "Copyright © Velopack Ltd. All rights reserved.", "https://github.com/velopack/velopack"),
+        Mit("YamlDotNet", "18.1.2", "Copyright (c) Antoine Aubry and contributors", "https://github.com/aaubry/YamlDotNet/wiki"),
     ];
 
     private static ThirdPartyNotice MicrosoftMit(string packageId, string version, string projectUrl)
@@ -124,30 +124,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 """;
 
-    private const string _onigwrapLicenseText = """
-Copyright (c) 2024 Aikawa Yataro
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-License notice for oniguruma
--------------------------------
-
+    private const string _onigurumaLicenseText = """
 Oniguruma LICENSE
 -----------------
 
@@ -174,80 +151,6 @@ HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
 LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
 OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
-
-License notice for fluentCODE/onigwrap
--------------------------------
-
-The MIT License (MIT)
-
-Copyright (c) 2015 Fluent Solutions
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-License notice for TextMateSharp
--------------------------------
-
-MIT License
-
-Copyright (c) 2021 Daniel Peñalba
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-License notice for mono/SkiaSharp
--------------------------------
-
-Copyright (c) 2015-2016 Xamarin, Inc.
-Copyright (c) 2017-2018 Microsoft Corporation.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 """;
 
     private const string _webView2LicenseText = """
