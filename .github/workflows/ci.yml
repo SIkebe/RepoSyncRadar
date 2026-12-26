@@ -99,17 +99,18 @@ jobs:
 
       - name: Test
         run: >
-          dotnet test RepoSyncRadar.sln --no-build --timeout 10m --
+          dotnet test RepoSyncRadar.sln --no-build --timeout 10m
+          --results-directory artifacts/test-results --results-directory-layout per-module --
           --filter-not-trait Category=Manual
           --output detailed
           --coverage
-          --coverage-output artifacts/coverage/reposyncradar.cobertura.xml
+          --coverage-output reposyncradar.cobertura.xml
           --coverage-output-format cobertura
 
       - name: Merge coverage reports
         run: >
           dotnet reportgenerator
-          "-reports:tests/**/TestResults/artifacts/coverage/reposyncradar.cobertura.xml"
+          "-reports:artifacts/test-results/**/reposyncradar.cobertura.xml"
           "-targetdir:artifacts/coverage/merged"
           "-reporttypes:Cobertura;MarkdownSummaryGithub"
           "-verbosity:Warning"
@@ -134,7 +135,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results
-          path: tests/**/TestResults/**
+          path: artifacts/test-results/**
           if-no-files-found: warn
           retention-days: 7
 
