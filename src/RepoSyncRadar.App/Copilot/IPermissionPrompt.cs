@@ -14,5 +14,8 @@ public interface IPermissionPrompt
     /// Asks the user whether to allow the requested action. Returning <see langword="true"/>
     /// approves it; returning <see langword="false"/> denies it interactively.
     /// </summary>
-    Task<bool> ConfirmAsync(PermissionRequest request, CancellationToken cancellationToken = default);
+    Task<bool> ConfirmAsync(
+        PermissionRequest request,
+        bool allowPersistentUrlApproval = true,
+        CancellationToken cancellationToken = default);
 }

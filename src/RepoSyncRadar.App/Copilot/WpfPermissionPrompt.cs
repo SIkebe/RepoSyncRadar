@@ -28,12 +28,15 @@ public sealed class WpfPermissionPrompt : IPermissionPrompt
         _urlSettingsUpdater = urlSettingsUpdater;
     }
 
-    public async Task<bool> ConfirmAsync(PermissionRequest request, CancellationToken cancellationToken = default)
+    public async Task<bool> ConfirmAsync(
+        PermissionRequest request,
+        bool allowPersistentUrlApproval = true,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         if (request is PermissionRequestUrl url
-            && AllowsPersistentUrlApproval(url)
+            && AllowsPersistentUrlApproval(url, allowPersistentUrlApproval)
             && CopilotUrlPermissionSettingsUpdater.TryGetPersistableHost(url.Url, out var host))
         {
             return await ConfirmUrlAsync(url, host, cancellationToken).ConfigureAwait(false);
@@ -54,8 +57,8 @@ public sealed class WpfPermissionPrompt : IPermissionPrompt
         }, DispatcherPriority.Normal, cancellationToken).Task.ConfigureAwait(false);
     }
 
-    internal static bool AllowsPersistentUrlApproval(PermissionRequestUrl request)
-        => request.ManagedApprovalRequired is not true;
+    internal static bool AllowsPersistentUrlApproval(PermissionRequestUrl request, bool allowPersistentUrlApproval = true)
+        => allowPersistentUrlApproval && request.ManagedApprovalRequired is not true;
 
     private async Task<bool> ConfirmUrlAsync(
         PermissionRequestUrl url,

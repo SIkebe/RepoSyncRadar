@@ -11,7 +11,7 @@ namespace RepoSyncRadar.App.Copilot;
 /// intentionally restrictive — see <c>docs/DESIGN.md §8.1</c> and the Step 11 entry of
 /// <c>docs/IMPLEMENTATION_PLAN.md</c>:
 /// <list type="bullet">
-///   <item><description>For supported promptable requests, <see cref="PermissionRequest.ManagedApprovalRequired"/> takes precedence over automatic approval; deny-only rules remain deny-only.</description></item>
+///   <item><description>For supported promptable requests, the runtime must permit host auto-approval and the raw request must not require managed approval; deny-only rules remain deny-only.</description></item>
 ///   <item><description><c>custom-tool</c> on the local allow-list is approved without prompting; everything else is prompted (Step 14).</description></item>
 ///   <item><description><c>read</c> is approved without prompting.</description></item>
 ///   <item><description><c>url</c> is approved if the host is on <see cref="UrlAllowList"/>; otherwise the UI is asked.</description></item>
@@ -66,7 +66,9 @@ public sealed partial class RadarPermissionPolicy
         ArgumentNullException.ThrowIfNull(request);
 
         var sessionId = invocation?.SessionId ?? "<unknown>";
-        var decision = await HandleCoreAsync(request, sessionId).ConfigureAwait(false);
+        var hostAutoApprovalAllowed = invocation?.HostAutoApprovalAllowed is true
+            && request.ManagedApprovalRequired is not true;
+        var decision = await HandleCoreAsync(request, sessionId, hostAutoApprovalAllowed).ConfigureAwait(false);
         if (!string.IsNullOrWhiteSpace(invocation?.RequestId))
         {
             LogPermissionDecision(_logger, sessionId, invocation.RequestId, decision.Kind);
@@ -74,17 +76,17 @@ public sealed partial class RadarPermissionPolicy
         return decision;
     }
 
-    private async Task<PermissionDecision> HandleCoreAsync(PermissionRequest request, string sessionId)
+    private async Task<PermissionDecision> HandleCoreAsync(
+        PermissionRequest request, string sessionId, bool hostAutoApprovalAllowed)
     {
-        // Assisted prompt metadata must not bypass the app's manual managed-approval flow.
-        if (request.ManagedApprovalRequired is true
+        // Only host approval is allowed in Manual mode; an Assisted recommendation does not qualify.
+        if (!hostAutoApprovalAllowed
             && request is PermissionRequestCustomTool
                 or PermissionRequestRead
-                or PermissionRequestUrl
-                or PermissionRequestWrite)
+                or PermissionRequestUrl)
         {
-            LogPromptingForManagedApproval(_logger, request.Kind, sessionId);
-            return await ConfirmAsync(request).ConfigureAwait(false);
+            LogPromptingForHumanApproval(_logger, request.Kind, sessionId);
+            return await ConfirmAsync(request, allowPersistentUrlApproval: false).ConfigureAwait(false);
         }
 
         switch (request)
@@ -129,9 +131,9 @@ public sealed partial class RadarPermissionPolicy
         }
     }
 
-    private async Task<PermissionDecision> ConfirmAsync(PermissionRequest request)
+    private async Task<PermissionDecision> ConfirmAsync(PermissionRequest request, bool allowPersistentUrlApproval = true)
     {
-        var approved = await _prompt.ConfirmAsync(request).ConfigureAwait(false);
+        var approved = await _prompt.ConfirmAsync(request, allowPersistentUrlApproval).ConfigureAwait(false);
         return approved ? ApprovedByUser() : DeniedByUser();
     }
 
@@ -206,8 +208,8 @@ public sealed partial class RadarPermissionPolicy
     private static partial void LogDenyingUnknownKind(ILogger logger, string? kind, string sessionId);
 
     [LoggerMessage(EventId = 9, Level = LogLevel.Information,
-        Message = "Managed policy requires human approval for {Kind}; prompting user (session={SessionId})")]
-    private static partial void LogPromptingForManagedApproval(ILogger logger, string? kind, string sessionId);
+        Message = "Host auto-approval is not permitted for {Kind}; prompting user (session={SessionId})")]
+    private static partial void LogPromptingForHumanApproval(ILogger logger, string? kind, string sessionId);
 
     [LoggerMessage(EventId = 10, Level = LogLevel.Debug,
         Message = "Permission decision {Decision} (session={SessionId}, request={RequestId})")]

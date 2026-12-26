@@ -6,18 +6,22 @@ namespace RepoSyncRadar.App.Tests.Copilot;
 
 public sealed class WpfPermissionPromptTests
 {
-    [Fact]
-    public void AllowsPersistentUrlApproval_ForManagedUrl_ReturnsFalse()
+    [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(null, false, false)]
+    [InlineData(null, true, true)]
+    public void AllowsPersistentUrlApproval_Requires_Host_And_Raw_Policy_To_Permit_It(
+        bool? managedApproval, bool allowPersistentUrlApproval, bool expected)
     {
         var request = new PermissionRequestUrl
         {
             ToolCallId = "tc-managed-url",
             Url = "https://docs.github.com/en/copilot",
             Intention = "Read the documentation before summarizing it.",
-            ManagedApprovalRequired = true,
+            ManagedApprovalRequired = managedApproval,
         };
 
-        Assert.False(WpfPermissionPrompt.AllowsPersistentUrlApproval(request));
+        Assert.Equal(expected, WpfPermissionPrompt.AllowsPersistentUrlApproval(request, allowPersistentUrlApproval));
     }
 
     [Fact]

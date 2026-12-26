@@ -43,7 +43,7 @@ public sealed class PermissionFlowTests
     public async Task NonTriageWriteTool_Triggers_Permission_Prompt()
     {
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>()).Returns(true);
+        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(NewCustomTool("radar_post_draft"), _invocation);
@@ -51,14 +51,14 @@ public sealed class PermissionFlowTests
         Assert.Equal(_approveOnceKind, result.Kind);
         await prompt.Received(1).ConfirmAsync(
             Arg.Is<PermissionRequestCustomTool>(t => t.ToolName == "radar_post_draft"),
-            Arg.Any<CancellationToken>());
+            Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task NonTriageWriteTool_Denied_Returns_DeniedByUser()
     {
         var prompt = Substitute.For<IPermissionPrompt>();
-        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>()).Returns(false);
+        prompt.ConfirmAsync(Arg.Any<PermissionRequest>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(false);
         var policy = CreatePolicy(prompt);
 
         var result = await policy.HandleAsync(NewCustomTool("radar_post_draft"), _invocation);
